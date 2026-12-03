@@ -69,7 +69,7 @@ function T.PaintWatches(stateOnly)
         if stateOnly and valid and not e.macroFace then
             if e.panel:IsShown() and (b.slot or b.spell or b.pet) then
                 T.PaintFaceUsability(b,b.spell,b.pet,b.slot)
-                T.SetFaceCooldown(b.cooldown,b.count,b.slot,b.spell,true,b.pet)
+                if stateOnly~="usability" then T.SetFaceCooldown(b.cooldown,b.count,b.slot,b.spell,true,b.pet) end
             end
         else
             if not held then

@@ -54,6 +54,25 @@ print(("30 cooldown batches: %d face resolutions, %d texture writes, %d title pa
 assert(thumb.count:GetText()=="30" and thumb.cooldown.timer.rev==30 and thumb.chargeCooldown.timer.rev==30)
 assert(pin.badge.count:GetText()=="30" and pin.badge.cooldown.timer.rev==30 and pin.badge.cooldown.timer.ignoreGCD)
 assert(counters.faces==0 and counters.icons==0 and counters.titles==0)
+-- Resource changes can fire on successive frames. Stable spell/slot artwork
+-- needs a tint update, while durations and counts stay valid until a timer event.
+local usable,power=false,true
+C_ActionBar.IsUsableAction=function() return usable,power end
+local oldTimer,oldCharge=thumb.cooldown.timer,thumb.chargeCooldown.timer
+counters.cooldowns,counters.charges=0,0
+for i=1,30 do
+    fire("SPELL_UPDATE_USABLE");fire("ACTIONBAR_UPDATE_USABLE");fire("PET_BAR_UPDATE_USABLE");flush()
+end
+assert(thumb.icon.tint[3]==1 and thumb.icon.tint[1]==.5 and pin.badge.icon.tint[1]==.5)
+assert(counters.cooldowns==0 and counters.charges==0,("30 usability batches reread %d cooldowns and %d charges"):format(counters.cooldowns,counters.charges))
+assert(thumb.cooldown.timer==oldTimer and thumb.chargeCooldown.timer==oldCharge)
+usable,power=true,false
+for _,events in ipairs({{"SPELL_UPDATE_USABLE","SPELL_UPDATE_COOLDOWN"},{"SPELL_UPDATE_CHARGES","ACTIONBAR_UPDATE_USABLE"}}) do
+    revision=revision+1
+    fire(events[1]);fire(events[2]);flush()
+    assert(thumb.cooldown.timer.rev==revision and thumb.chargeCooldown.timer.rev==revision and pin.badge.cooldown.timer.rev==revision)
+end
+print("30 usability-only batches updated tints without any cooldown or charge lookups; mixed batches updated both.")
 -- A content change arriving with a cooldown notification updates every affected surface.
 local thumbSlot,pinSlot=thumb.cooldown.timer.slot,pin.badge.slot
 textures[thumbSlot],textures[pinSlot]=90003,nil
@@ -160,3 +179,17 @@ fire("SPELL_UPDATE_COOLDOWN");flush()
 assert(not thumb.cooldown.timer)
 print("Action-slot usability, restricted results and clearing expired cooldowns passed.")
 
+
+-- A named macro outside an action slot can resolve to a charged spell too.
+GetMacroIndexByName=function(name) return name=="Strike charges" and 42 or 0 end
+GetMacroInfo=function(index) if index==42 then return "Strike charges",132355 end end
+local macroSpell=spellID
+GetMacroSpell=function(index) if index==42 then return macroSpell end end
+p.binds.Base[9]="MACRO Strike charges";T.Refresh()
+for _,node in ipairs(scene.nodes) do
+    if node.key==9 and node.layer=="Base" and node.command=="MACRO Strike charges" and node:IsVisible() then direct=node;break end
+end
+assert(direct.command=="MACRO Strike charges" and direct.chargeCooldown.timer==recharge)
+macroSpell=nil
+fire("SPELL_UPDATE_USABLE");flush()
+assert(not direct.chargeCooldown.timer,"changed macro retained the previous spell recharge")

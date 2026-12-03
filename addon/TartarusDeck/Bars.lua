@@ -248,7 +248,7 @@ end
 local function paintTimers(button)
     T.SetFaceCooldown(button.cooldown,button.count,button.timerSlot,button.timerSpell,false,button.timerPet)
     if button.chargeCooldown then
-        if button.timerSlot and T.thumbNames[button.key] and C_ActionBar.GetActionChargeDuration then
+        if button.timerSlot and C_ActionBar.GetActionChargeDuration then
             setDuration(button.chargeCooldown, C_ActionBar.GetActionChargeDuration(button.timerSlot))
         elseif button.timerSpell and C_Spell.GetSpellChargeDuration then
             setDuration(button.chargeCooldown, C_Spell.GetSpellChargeDuration(button.timerSpell))
@@ -285,7 +285,7 @@ end
 local function paint(button,stateOnly)
     if stateOnly and not button.macroFace then
         T.PaintFaceUsability(button,button.timerSpell,button.timerPet,button.timerSlot)
-        if button.timerSlot or button.timerSpell or button.timerPet then paintTimers(button) end
+        if stateOnly~="usability" and (button.timerSlot or button.timerSpell or button.timerPet) then paintTimers(button) end
         return
     end
     local texture, slot, spell, pet = T.FaceInfo(button.face, not button.snap and slotOf(button) or nil, button.command)
@@ -544,7 +544,8 @@ local function configure(b, panel, id, p, key, layer, x, y, direct, scale)
     b:ClearAllPoints()
     b:SetScale(scale)
     b:SetPoint("TOPLEFT", panel, "TOPLEFT", x/scale, -y/scale)
-    local canShowCharges = T.thumbNames[key] and C_ActionBar.GetActionChargeDuration or kind == "SPELL" and C_Spell.GetSpellChargeDuration
+    local canShowCharges = (bar or b.fixedSlot) and C_ActionBar.GetActionChargeDuration or
+        (kind=="SPELL" or kind=="MACRO") and C_Spell.GetSpellChargeDuration
     if canShowCharges and not b.chargeCooldown and b.cooldown.SetCooldownFromDurationObject then
         -- Draw WoW's recharge edge as a charge recovers while another is still usable.
         local charge = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")

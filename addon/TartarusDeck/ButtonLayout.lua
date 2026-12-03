@@ -100,14 +100,17 @@ end
 local function occupied(command)
     if not command or command == "" or command == "NONE" then return false end
     local slot = T.Slot(command)
-    if slot then return C_ActionBar.HasAction(slot) end
+    if slot then return C_ActionBar.HasAction(slot),slot end
     if T.PetSlot and T.PetSlot(command) then return T.FaceInfo(command)~=nil end
     return true -- Movement, menus, stances, named spells and macros can all be useful without an icon.
 end
 
 local function updateView(view)
     local e = view.entry
-    local empty = not occupied(e.command)
+    local used,slot = occupied(e.command)
+    if issecretvalue and issecretvalue(slot) then view.occupancySlot=false
+    else view.occupancySlot=slot end
+    local empty = not used
     if empty then empty = not occupied(view.press) and not occupied(view.release) end
     view.empty = empty
     local hide = empty and not revealSlots and not (T.MovingButtons and T.MovingButtons())
@@ -137,12 +140,17 @@ function T.ResetButtonPositions(panel)
     T.Refresh()
 end
 
-function T.RefreshButtonVisibility()
+function T.RefreshButtonVisibility(changedSlots)
     if not T.char.hideUnused then return end
     for panel in pairs(panels) do
         local changed=false
         for _, view in ipairs(panel.buttonViews) do
-            if view.anchor and not view.hidden then changed=updateView(view) or changed end
+            -- SnapFlex can depend on either edge. The usual single action only
+            -- needs another lookup if its own slot changed or the page changed.
+            if view.anchor and not view.hidden and (not changedSlots or view.empty==nil or
+                view.occupancySlot==false or changedSlots[view.occupancySlot] or view.press or view.release) then
+                changed=updateView(view) or changed
+            end
         end
         if changed and panel.utilityCells then
             if panel.utilityBorderHosts then T.PreparePanelBorder(panel) end
@@ -158,12 +166,20 @@ function T.RevealEmptySlots(on)
 end
 
 local visibilityPending
-function T.QueueButtonVisibility()
-    if not T.char.hideUnused or visibilityPending then return end
-    visibilityPending = true
+function T.QueueButtonVisibility(slot)
+    if not T.char.hideUnused or visibilityPending==true then return end
+    local queued=visibilityPending
+    if type(slot)=="number" and not (issecretvalue and issecretvalue(slot)) and slot>0 then
+        visibilityPending=queued or {}
+        visibilityPending[slot]=true
+    else
+        visibilityPending=true
+    end
+    if queued then return end
     C_Timer.After(0, function()
-        visibilityPending = nil
-        T.RefreshButtonVisibility()
+        local changed=visibilityPending
+        visibilityPending=nil
+        T.RefreshButtonVisibility(changed~=true and changed)
         T.QueueButtonHandles()
     end)
 end

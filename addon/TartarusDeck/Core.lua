@@ -96,7 +96,12 @@ SLASH_TARTARUSDECK2 = "/tdeck"
 SlashCmdList.TARTARUSDECK = TartarusDeck_Command
 
 local events = CreateFrame("Frame")
-local visualPending, layoutPending, bindingsPending, editorPending = false, false, false, false
+local paintPending, layoutPending, bindingsPending
+local stateEvents = {
+    SPELL_UPDATE_USABLE="usability", ACTIONBAR_UPDATE_USABLE="usability", PET_BAR_UPDATE_USABLE="usability",
+    ACTIONBAR_UPDATE_COOLDOWN="timers", SPELL_UPDATE_COOLDOWN="timers", PET_BAR_UPDATE_COOLDOWN="timers",
+    SPELL_UPDATE_USES="timers", SPELL_UPDATE_CHARGES="timers",
+}
 local startAfterCombat, specPending, lastSpecError
 local function syncSpec(initializing)
     if not T.char.specBindingsEnabled then lastSpecError = nil; return false end
@@ -106,15 +111,18 @@ local function syncSpec(initializing)
     return ok and result
 end
 
-local function schedule(reconfigure, stateOnly)
+local function schedule(reconfigure, mode)
     if reconfigure then layoutPending = true end
-    if not stateOnly then editorPending = true end
-    if visualPending then return end
-    visualPending = true
+    mode = mode or "content"
+    if paintPending then
+        -- Content includes timers and usability; timers also refresh usability.
+        if mode=="content" or paintPending=="usability" then paintPending=mode end
+        return
+    end
+    paintPending=mode
     C_Timer.After(0, function()
-        visualPending = false
-        local updateEditor=editorPending
-        editorPending=false
+        local paint=paintPending
+        paintPending=nil
         if (layoutPending or specPending) and not InCombatLockdown() then
             local reconfigure, reconcileBindings = layoutPending, bindingsPending
             layoutPending, bindingsPending = false, false
@@ -132,10 +140,10 @@ local function schedule(reconfigure, stateOnly)
             end
             if reconfigure then T.Refresh(); return end
         end
-        local stateOnly = not updateEditor
+        local stateOnly=paint~="content" and paint
         T.PaintBars(stateOnly)
         T.PaintWatches(stateOnly)
-        if updateEditor then T.UpdateEditor() end
+        if paint=="content" then T.UpdateEditor() end
     end)
 end
 
@@ -200,7 +208,7 @@ EventRegistry:RegisterCallback("EditMode.Exit", function()
     if T.char then schedule(true) end
 end)
 
-events:SetScript("OnEvent", function(_, event, unit)
+events:SetScript("OnEvent", function(_, event, arg)
     if event == "PLAYER_LOGIN" then login(); return end
     if not T.char then return end
     if event == "ACTIONBAR_SHOWGRID" or event == "ACTIONBAR_HIDEGRID" or event == "CURSOR_CHANGED" then
@@ -239,7 +247,7 @@ events:SetScript("OnEvent", function(_, event, unit)
         -- after WoW updates it and defer protected binding changes through combat.
         if T.char.specBindingsEnabled then
             specPending = true
-            schedule(false,true)
+            schedule(false,"timers")
         end
     elseif event == "UPDATE_BINDINGS" then
         bindingsPending = true
@@ -251,12 +259,12 @@ events:SetScript("OnEvent", function(_, event, unit)
             schedule(true)
         elseif T.char.layout == "dynamic" then T.PaintWatches() end
     else
-        if event=="UNIT_PET" and unit~="player" then return end
+        if event=="UNIT_PET" and arg~="player" then return end
         local petOrPage=event=="UNIT_PET" or event=="PET_UI_UPDATE" or event=="PET_BAR_UPDATE"
             or event=="UPDATE_STEALTH" or event=="UPDATE_SHAPESHIFT_FORMS" or event=="UPDATE_POSSESS_BAR"
         if event == "ACTIONBAR_SLOT_CHANGED" or event == "ACTIONBAR_PAGE_CHANGED" or event == "UPDATE_SHAPESHIFT_FORM"
             or petOrPage or event == "UPDATE_BONUS_ACTIONBAR" or event == "UPDATE_OVERRIDE_ACTIONBAR" or event == "UPDATE_VEHICLE_ACTIONBAR" then
-            T.QueueButtonVisibility()
+            T.QueueButtonVisibility(event=="ACTIONBAR_SLOT_CHANGED" and arg)
         end
         if event == "PLAYER_ENTERING_WORLD" then
             specPending = T.char.specBindingsEnabled
@@ -266,11 +274,8 @@ events:SetScript("OnEvent", function(_, event, unit)
             or petOrPage or event == "ACTIONBAR_PAGE_CHANGED" or event == "UPDATE_SHAPESHIFT_FORM" or event == "UPDATE_BONUS_ACTIONBAR")
         -- Cooldowns and usability belong to HUD buttons and pinned reminders. A changed
         -- action in the same event burst still refreshes the open settings once.
-        local stateOnly=event=="ACTIONBAR_UPDATE_COOLDOWN" or event=="SPELL_UPDATE_COOLDOWN" or event=="PET_BAR_UPDATE_COOLDOWN"
-            or event=="SPELL_UPDATE_USABLE" or event=="ACTIONBAR_UPDATE_USABLE" or event=="PET_BAR_UPDATE_USABLE"
-            or event=="SPELL_UPDATE_USES" or event=="SPELL_UPDATE_CHARGES"
         schedule(event == "PLAYER_ENTERING_WORLD" or event == "EDIT_MODE_LAYOUTS_UPDATED"
-            or event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" or previewSlotsChanged, stateOnly)
+            or event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" or previewSlotsChanged, stateEvents[event])
     end
 end)
 

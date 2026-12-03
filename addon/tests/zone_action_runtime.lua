@@ -52,6 +52,7 @@ C_ActionBar.GetActionBarPage=function() return current end
 C_ActionBar.GetActionTexture=function(i) return i*100 end
 C_ActionBar.GetActionDisplayCount=function(i) return tostring(i) end
 C_ActionBar.GetActionCooldownDuration=function(i) return {slot=i} end
+C_ActionBar.GetActionChargeDuration=function(i) return {slot=i} end
 C_ActionBar.HasAction=function() return true end
 local function dispatch(event,arg)
     for b in pairs(petDrivers) do b.attrs["*type1"]=pet and "pet" or nil end
@@ -90,6 +91,9 @@ local function classState(page,event)
     local shown=(page-1)*12+2
     assert(main:CalculateAction()==shown and main.icon.texture==shown*100 and main.cooldown.timer.slot==shown)
     assert(main.count:GetText()==tostring(shown) and T.Slot(main.command)==shown)
+    assert(main.chargeCooldown and main.chargeCooldown.timer.slot==shown,"the paged mirror lost its recharge indicator")
+    assert(fixed.chargeCooldown and fixed.chargeCooldown.timer.slot==2 and high.chargeCooldown.timer.slot==180)
+    assert(not petButton.chargeCooldown)
     assert(fixed:CalculateAction()==2 and fixed.icon.texture==200 and fixed.cooldown.timer.slot==2)
     assert(high:CalculateAction()==180 and high.icon.texture==18000)
 end
