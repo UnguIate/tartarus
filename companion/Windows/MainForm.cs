@@ -1,5 +1,4 @@
 using System.Drawing.Drawing2D;
-using System.Globalization;
 
 namespace TartarusStickAngle;
 
@@ -35,8 +34,8 @@ internal sealed class StickView : Control
 
 internal sealed partial class MainForm : Form
 {
-    private static readonly string settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Tartarus Deck", "forward-angle.txt");
+    private static readonly ForwardAngleFile settings = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Tartarus Deck", "forward-angle.txt"));
     private readonly StickView view = new();
     private readonly Label status = new() { AutoSize = true, Dock = DockStyle.Fill };
     private readonly NumericUpDown degrees = new() { Minimum = -180, Maximum = 180, DecimalPlaces = 1, Increment = .5M, Width = 82 };
@@ -76,23 +75,14 @@ internal sealed partial class MainForm : Form
         layout.Controls.Add(new Label { AutoSize = true, Text = "Minimize or close to keep running in the tray. Use Exit companion to disconnect and quit." }, 0, 4);
         try
         {
-            if (File.Exists(settings) && decimal.TryParse(File.ReadAllText(settings), NumberStyles.Float,
-                CultureInfo.InvariantCulture, out var saved)) degrees.Value = Math.Clamp(saved, degrees.Minimum, degrees.Maximum);
+            if (settings.Read() is decimal saved) degrees.Value = saved;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { notice = "Windows could not read the saved angle."; }
-        bridge = new ControllerBridge((double)degrees.Value);
-        degrees.ValueChanged += (_, _) =>
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            bridge.Angle = (double)degrees.Value;
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
-                File.WriteAllText(settings + ".tmp", degrees.Value.ToString("0.0", CultureInfo.InvariantCulture));
-                File.Move(settings + ".tmp", settings, true);
-                notice = null;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { notice = "Angle applied for this session. Windows could not save it."; }
-        };
+            notice = "Windows could not read the saved angle. Set your forward again to save it.";
+        }
+        bridge = new ControllerBridge((double)degrees.Value);
+        degrees.ValueChanged += (_, _) => ApplyAngle();
         calibrate.Click += (_, _) => { capture = capture == null ? new ForwardCalibration() : null; notice = null; };
         steering.Click += (_, _) =>
         {
@@ -104,6 +94,16 @@ internal sealed partial class MainForm : Form
         SetUpTray();
     }
 
+    private void ApplyAngle()
+    {
+        bridge.Angle = (double)degrees.Value;
+        try { settings.Save(degrees.Value); notice = null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            notice = "Angle applied for this session. Windows could not save it.";
+        }
+    }
+
     private void RefreshView()
     {
         var state = bridge.State;
@@ -113,8 +113,11 @@ internal sealed partial class MainForm : Form
         if (ContainsFocus && capture?.Observe(state.Raw) is double measured)
         {
             capture = null;
-            degrees.Value = Math.Clamp((decimal)Math.Round(measured, 1), degrees.Minimum, degrees.Maximum);
-            notice ??= $"Captured forward at {degrees.Value:0.0}Â°.";
+            var angle = Math.Clamp((decimal)Math.Round(measured, 1), degrees.Minimum, degrees.Maximum);
+            // An unchanged value does not fire ValueChanged. Capturing again must retry a failed save.
+            if (angle == degrees.Value) ApplyAngle();
+            else degrees.Value = angle;
+            notice ??= $"Captured forward at {degrees.Value:0.0}°.";
         }
         status.Text = capture?.Prompt ?? (state.Message.Length > 0 ? state.Message :
             notice ?? (state.Steering ? "Steering is connected. In WoW, type /tartarus pair to confirm." : Standby));

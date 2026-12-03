@@ -26,7 +26,12 @@ internal readonly record struct PadReport(short X, short Y, short RightX, short 
     }
 }
 
-internal sealed class VirtualPad : IDisposable
+internal interface IOutputPad : IDisposable
+{
+    void Submit(PadReport report);
+}
+
+internal sealed class VirtualPad : IOutputPad
 {
     // ViGEmBus supplies the ordinary emulated Xbox 360 identity. Never override its USB IDs.
     private readonly ViGEmClient client;
@@ -40,32 +45,46 @@ internal sealed class VirtualPad : IDisposable
             pad.AutoSubmitReport = false;
             pad.Connect();
         }
-        catch { client.Dispose(); throw; }
+        catch
+        {
+            // Connect can attach the target before notification registration fails.
+            try { pad?.Disconnect(); } catch { /* Preserve the original driver error. */ }
+            try { client.Dispose(); } finally { (pad as IDisposable)?.Dispose(); }
+            throw;
+        }
     }
     public void Submit(PadReport report) => report.Send(pad);
     public void Dispose()
     {
         try { try { Submit(default); } finally { pad.Disconnect(); } }
-        finally { client.Dispose(); }
+        finally
+        {
+            try { client.Dispose(); } finally { (pad as IDisposable)?.Dispose(); }
+        }
     }
 }
 
 internal sealed class ControllerBridge : IDisposable
 {
     internal const ushort TartarusVendor = 0x1532, TartarusProduct = 0x02eb;
-    private const ushort XboxVendor = 0x045e, XboxProduct = 0x028e;
+    private readonly XInput input;
+    private readonly Func<IOutputPad> openOutput;
     private const string AwaitCentre = "Release the stick to connect the corrected controller.";
     private readonly AutoResetEvent wake = new(false);
     private readonly Thread worker;
     private volatile bool stopping, requested, previewVisible;
     private double angle;
-    private volatile BridgeState state = new(false, false, default, default, "Looking for your keypadâ€¦");
+    private volatile BridgeState state = new(false, false, default, default, "Looking for your keypad…");
     public BridgeState State => state;
     public bool SteeringRequested => requested;
     public double Angle { get => Volatile.Read(ref angle); set => Volatile.Write(ref angle, value); }
 
-    public ControllerBridge(double initialAngle)
+    public ControllerBridge(double initialAngle) : this(initialAngle, new XInput(), () => new VirtualPad()) { }
+
+    internal ControllerBridge(double initialAngle, XInput input, Func<IOutputPad> openOutput)
     {
+        this.input = input;
+        this.openOutput = openOutput;
         angle = initialAngle;
         worker = new Thread(Run) { IsBackground = true, Name = "Tartarus thumbstick" };
         worker.SetApartmentState(ApartmentState.MTA);
@@ -91,10 +110,11 @@ internal sealed class ControllerBridge : IDisposable
 
     private void Run()
     {
-        VirtualPad? output = null;
+        IOutputPad? output = null;
         PadReport? last = null;
         long attachedAt = 0, nextScan = 0;
-        int source = -1;
+        var devices = new XInput.Devices(-1, -1);
+        int observedOutput = -1;
         string message = "";
         double currentAngle = Angle;
         var rotation = new Rotation(currentAngle);
@@ -103,6 +123,7 @@ internal sealed class ControllerBridge : IDisposable
             var old = output;
             output = null;
             last = null;
+            observedOutput = -1;
             old?.Dispose();
         }
         try
@@ -115,6 +136,7 @@ internal sealed class ControllerBridge : IDisposable
                     continue;
                 }
                 int interval = 250;
+                bool present = false;
                 try
                 {
                     long now = Environment.TickCount64;
@@ -122,15 +144,14 @@ internal sealed class ControllerBridge : IDisposable
                     if (scan)
                     {
                         nextScan = now + 250;
-                        source = XInput.Find(TartarusVendor, TartarusProduct);
+                        devices = input.Scan();
                     }
-                    PadReport raw = default;
-                    bool present = XInput.Matches(source, TartarusVendor, TartarusProduct) && XInput.Read(source, out raw);
+                    present = input.ReadTartarus(devices.Tartarus, out var raw);
                     if (!present)
                     {
                         requested = false;
                         Disconnect();
-                        message = source == -2 ? "Connect one Tartarus V2 Pro at a time." : "Waiting for a Tartarus V2 Pro in analogue stick mode.";
+                        message = devices.Tartarus == -2 ? "Connect one Tartarus V2 Pro at a time." : "Waiting for a Tartarus V2 Pro in analogue stick mode.";
                     }
                     else
                     {
@@ -145,8 +166,17 @@ internal sealed class ControllerBridge : IDisposable
                         }
                         else if (scan || output == null)
                         {
-                            int xbox = XInput.Find(XboxVendor, XboxProduct);
-                            if (!AllowsOutput(output != null, xbox, now - attachedAt))
+                            if (!scan)
+                            {
+                                // Enabling between scheduled scans must detect a newly attached
+                                // controller before we create any virtual output.
+                                var latest = input.Scan();
+                                if (latest.Tartarus != devices.Tartarus) { nextScan = 0; continue; }
+                                devices = latest;
+                            }
+                            int xbox = devices.Xbox;
+                            if (!AllowsOutput(output != null, xbox, now - attachedAt) ||
+                                (observedOutput >= 0 && xbox != observedOutput))
                             {
                                 requested = false;
                                 Disconnect();
@@ -155,10 +185,11 @@ internal sealed class ControllerBridge : IDisposable
                             }
                             else if (output == null)
                             {
-                                output = new VirtualPad();
+                                output = openOutput();
                                 attachedAt = now;
                                 message = "";
                             }
+                            else if (xbox >= 0) observedOutput = xbox;
                         }
                         interval = output == null ? 32 : 4;
                     }
@@ -181,7 +212,7 @@ internal sealed class ControllerBridge : IDisposable
                     try { Disconnect(); } catch { /* Device may already have disappeared. */ }
                     message = problem.GetType().Name.Contains("Bus", StringComparison.OrdinalIgnoreCase)
                         ? "Steering needs the ViGEmBus driver. Calibration is available without it." : problem.GetBaseException().Message;
-                    Publish(source >= 0, false, default, default, message);
+                    Publish(present, false, default, default, message);
                 }
                 wake.WaitOne(interval);
             }

@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace TartarusStickAngle;
 
-internal static class XInput
+internal class XInput
 {
     [StructLayout(LayoutKind.Sequential)]
     private struct State
@@ -30,23 +30,46 @@ internal static class XInput
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern uint GetExtendedCapabilities(uint reserved, uint slot, uint flags, out ExtendedCapabilities capabilities);
 
-    internal static bool Matches(int slot, ushort vendor, ushort product) =>
-        slot is >= 0 and < 4 && GetExtendedCapabilities(1, (uint)slot, 0, out var caps) == 0 &&
-        caps.Vendor == vendor && caps.Product == product;
+    internal readonly record struct Devices(int Tartarus, int Xbox);
+    private const ushort XboxVendor = 0x045e, XboxProduct = 0x028e;
 
-    internal static int Find(ushort vendor, ushort product)
+    protected virtual bool Identity(int slot, out ushort vendor, out ushort product)
     {
-        int result = -1;
-        for (int i = 0; i < 4; i++)
-        {
-            if (!Matches(i, vendor, product)) continue;
-            if (result >= 0) return -2; // Ambiguous hardware.
-            result = i;
-        }
-        return result;
+        bool ok = GetExtendedCapabilities(1, (uint)slot, 0, out var caps) == 0;
+        vendor = caps.Vendor;
+        product = caps.Product;
+        return ok;
     }
 
-    internal static bool Read(int slot, out PadReport report)
+    // Lookup both devices in a single scan, marking duplicate identities as ambiguous.
+    internal Devices Scan()
+    {
+        int source = -1, xbox = -1;
+        for (int slot = 0; slot < 4; slot++)
+        {
+            if (!Identity(slot, out var vendor, out var product)) continue;
+            if (vendor == ControllerBridge.TartarusVendor && product == ControllerBridge.TartarusProduct)
+                source = source == -1 ? slot : -2;
+            if (vendor == XboxVendor && product == XboxProduct)
+                xbox = xbox == -1 ? slot : -2;
+        }
+        return new(source, xbox);
+    }
+
+    internal bool ReadTartarus(int slot, out PadReport report)
+    {
+        report = default;
+        if (slot is < 0 or >= 4 || !Read(slot, out var sample)) return false;
+        // A completely neutral report cannot steer or press anything. Verify the
+        // identity of every non-neutral sample after reading it, including held keys.
+        if (sample != default && (!Identity(slot, out var vendor, out var product) ||
+            vendor != ControllerBridge.TartarusVendor || product != ControllerBridge.TartarusProduct))
+            return false;
+        report = sample;
+        return true;
+    }
+
+    protected virtual bool Read(int slot, out PadReport report)
     {
         report = default;
         if (slot is < 0 or >= 4 || XInputGetState((uint)slot, out var s) != 0) return false;

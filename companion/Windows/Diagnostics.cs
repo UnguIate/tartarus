@@ -95,6 +95,9 @@ internal static class Diagnostics
                 (true,-1,500L,true),(true,-1,2000L,false),(true,1,3000L,true),(true,-2,100L,false)})
                 if (ControllerBridge.AllowsOutput(connected, slot, elapsed) != allowed) throw new Exception("Unexpected controller pairing eligibility.");
             log.WriteLine($"{cases} direction and magnitude cases passed; forward capture, pass-through, axis endpoints and 7 attachment guards passed.");
+            BridgeDiagnostics.CheckInput(log);
+            BridgeDiagnostics.CheckWorker(log);
+            BridgeDiagnostics.CheckFile(log);
             return 0;
         }
         catch (Exception e) { log.WriteLine(e.Message); return 1; }
