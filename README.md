@@ -12,7 +12,7 @@ Put your World of Warcraft action bars in the shape of your keypad. Show your Na
 2. Open WoW and type `/tartarus panels`. The first run starts **Off**. Select **Analog** if you steer with the thumbstick, or **ESDF** or **WASD** if you move using those keys.
 3. Under **Panels**, choose **Native zones** for several panels or **Focus** for one switching panel. Start with **5 × 3** or **Full keypad**, then use **Arrange panels** to place them. Open **Layouts** to save your setup.
 
-Supports **WoW Forever 1.60.1**. [Illustrated add-on guide](addon/README.md)
+Supports **WoW Forever 1.60.1**. [Illustrated add-on guide](addon/README.md) · [Native zones, Focus and compass diagrams](docs/curseforge/README.md)
 
 ![First-run panel and movement options](docs/images/first-run.png)
 
