@@ -7,4 +7,5 @@
 *.xml text eol=lf
 *.tga binary
 *.png binary
+*.ico binary
 *.gif binary

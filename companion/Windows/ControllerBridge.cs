@@ -54,11 +54,12 @@ internal sealed class ControllerBridge : IDisposable
 {
     internal const ushort TartarusVendor = 0x1532, TartarusProduct = 0x02eb;
     private const ushort XboxVendor = 0x045e, XboxProduct = 0x028e;
+    private const string AwaitCentre = "Release the stick to connect the corrected controller.";
     private readonly AutoResetEvent wake = new(false);
     private readonly Thread worker;
-    private volatile bool stopping, requested;
+    private volatile bool stopping, requested, previewVisible;
     private double angle;
-    private volatile BridgeState state = new(false, false, default, default, "Looking for your keypad…");
+    private volatile BridgeState state = new(false, false, default, default, "Looking for your keypadâ€¦");
     public BridgeState State => state;
     public bool SteeringRequested => requested;
     public double Angle { get => Volatile.Read(ref angle); set => Volatile.Write(ref angle, value); }
@@ -69,6 +70,12 @@ internal sealed class ControllerBridge : IDisposable
         worker = new Thread(Run) { IsBackground = true, Name = "Tartarus thumbstick" };
         worker.SetApartmentState(ApartmentState.MTA);
         worker.Start();
+    }
+
+    public void SetPreviewVisible(bool visible)
+    {
+        previewVisible = visible;
+        wake.Set();
     }
 
     public void SetSteering(bool enable)
@@ -102,6 +109,11 @@ internal sealed class ControllerBridge : IDisposable
         {
             while (!stopping)
             {
+                if (!previewVisible && !requested && output == null)
+                {
+                    wake.WaitOne();
+                    continue;
+                }
                 int interval = 250;
                 try
                 {
@@ -125,7 +137,11 @@ internal sealed class ControllerBridge : IDisposable
                         if (!requested)
                         {
                             if (output != null) { Disconnect(); message = ""; }
-                            if (!state.Connected) message = "";
+                            if (!state.Connected || message == AwaitCentre) message = "";
+                        }
+                        else if (output == null && raw.LeftStick.Magnitude > .25)
+                        {
+                            message = AwaitCentre;
                         }
                         else if (scan || output == null)
                         {
@@ -139,14 +155,9 @@ internal sealed class ControllerBridge : IDisposable
                             }
                             else if (output == null)
                             {
-                                if (raw.LeftStick.Magnitude > .25)
-                                    message = "Release the stick to connect the corrected controller.";
-                                else
-                                {
-                                    output = new VirtualPad();
-                                    attachedAt = now;
-                                    message = "";
-                                }
+                                output = new VirtualPad();
+                                attachedAt = now;
+                                message = "";
                             }
                         }
                         interval = output == null ? 32 : 4;
@@ -159,7 +170,10 @@ internal sealed class ControllerBridge : IDisposable
                         var report = raw.WithLeftStick(corrected);
                         if (report != last) { output.Submit(report); last = report; }
                     }
-                    Publish(present, output != null, raw.LeftStick, corrected, message);
+                    // Hidden windows only consume connection state. Skip allocating a new UI snapshot
+                    // for each movement report while the worker streams unchanged-format output.
+                    Publish(present, output != null, previewVisible ? raw.LeftStick : default,
+                        previewVisible ? corrected : default, message);
                 }
                 catch (Exception problem)
                 {

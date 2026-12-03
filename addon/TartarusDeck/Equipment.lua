@@ -12,7 +12,10 @@ local function setState(ref)
     local api=C_EquipmentSet
     if not api or not api.GetEquipmentSetInfo then return end
     local id=ref
-    if type(ref)=="string" then id=api.GetEquipmentSetID(ref) end
+    if type(ref)=="string" then
+        if not api.GetEquipmentSetID then return end
+        id=api.GetEquipmentSetID(ref)
+    end
     if not public(id) or type(id)~="number" then return end
     local name,_,_,equipped,items=api.GetEquipmentSetInfo(id)
     if not public(name) or not public(equipped) or not public(items) or not name or items==0 then return end
@@ -113,7 +116,7 @@ end
 -- Return nil for unrecognised actions. Equipped always reflects WoW's set
 -- state or the actual worn items, including changes made outside this addon.
 function T.EquipmentState(slot)
-    if not slot then return end
+    if not public(slot) or not slot then return end
     local kind,ref=GetActionInfo(slot)
     if not public(kind) or not public(ref) or ref==nil then return end
     if kind=="equipmentset" then return setState(ref) end
@@ -180,10 +183,18 @@ local function observe()
         "UPDATE_SHAPESHIFT_FORM","UPDATE_BONUS_ACTIONBAR","UPDATE_OVERRIDE_ACTIONBAR","UPDATE_VEHICLE_ACTIONBAR"}) do
         events:RegisterEvent(event)
     end
-    events:SetScript("OnEvent",function()
-        if pending then return end
-        pending=true
+    events:SetScript("OnEvent",function(_,event,changed)
+        local queued=pending
+        if queued==true then return end
+        if event=="ACTIONBAR_SLOT_CHANGED" and public(changed) and type(changed)=="number" and changed>0 then
+            pending=pending or {}
+            pending[changed]=true
+        else
+            pending=true
+        end
+        if queued then return end
         C_Timer.After(0,function()
+            local dirty=pending
             pending=nil
             -- A slot can appear on a native button, several panels and the editor.
             -- Resolve each slot against the current equipment once per event burst.
@@ -191,15 +202,19 @@ local function observe()
             for host,watch in pairs(watched) do
                 local slot=watch.slot
                 if watch.command then slot=T.Slot(watch.command) end
-                local equipped=false
-                if public(slot) and slot then
-                    equipped=equippedBySlot[slot]
-                    if equipped==nil then
-                        equipped=T.EquipmentState(slot)==true
-                        equippedBySlot[slot]=equipped
+                if not public(slot) then slot=nil end
+                if dirty==true or slot~=watch.slot or dirty[slot] then
+                    watch.slot=slot
+                    local equipped=false
+                    if slot then
+                        equipped=equippedBySlot[slot]
+                        if equipped==nil then
+                            equipped=T.EquipmentState(slot)==true
+                            equippedBySlot[slot]=equipped
+                        end
                     end
+                    showEquipped(host,equipped)
                 end
-                showEquipped(host,equipped)
             end
             if T.RefreshEquipmentDetail then T.RefreshEquipmentDetail() end
         end)
@@ -207,7 +222,7 @@ local function observe()
 end
 
 function T.PaintEquipmentIndicator(host,slot,command)
-    if not slot then
+    if not public(slot) or not slot then
         watched[host]=nil
         showEquipped(host,false)
         return

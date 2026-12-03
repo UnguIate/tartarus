@@ -1,6 +1,18 @@
 local _, T = ...
 local S = T.StickAngle
 
+local function setText(label,text)
+    if label:GetText()~=text then label:SetText(text) end
+end
+
+-- Calibration samples arrive at 30 Hz. Only redraw a control when its state changes.
+local function mark(button,selected,enabled)
+    if button.lastSelected~=selected or button.lastEnabled~=enabled then
+        button.lastSelected,button.lastEnabled=selected,enabled
+        T.Mark(button,selected,enabled)
+    end
+end
+
 local function plot(panel, label, left, colour)
     local title=T.Text(panel, "GameFontNormalSmall", label, left, 87)
     local box = CreateFrame("Frame", nil, panel)
@@ -16,7 +28,11 @@ local function plot(panel, label, left, colour)
     local dot = box:CreateTexture(nil, "OVERLAY")
     dot:SetSize(7,7)
     dot:SetColorTexture(unpack(colour))
+    local lastX,lastY
+    dot:Hide()
     return function(x,y)
+        if x==lastX and y==lastY then return end
+        lastX,lastY=x,y
         dot:SetShown(x~=nil)
         if x then dot:SetPoint("CENTER",box,"CENTER",58*x,58*y) end
     end, function(show)
@@ -44,24 +60,57 @@ function T.ToggleCircleLabels()
     T.UpdateEditor()
 end
 
+local pairSteps={
+    idle={
+        title="Calibrate in Windows", button="Pair companion",
+        guide="In the companion, choose Set my forward. Centre the stick, then hold your comfortable forward direction.",
+        hint="To steer with the corrected angle, disconnect other Xbox 360 controllers, leave steering off and choose Pair companion.",
+    },
+    waiting={
+        title="Enable steering in Windows", button="Cancel pairing",
+        guide="In the companion, choose Enable steering, centre the stick, then return here to confirm.",
+        hint="Pairing expires after 60 seconds. You can cancel here at any time.",
+    },
+    ready={
+        title="Confirm the new controller", button="Confirm companion",
+        guide="If you just enabled steering in the companion, choose Confirm companion. Otherwise cancel pairing.",
+        hint="Confirm within 60 seconds of starting pairing.",
+    },
+    paired={
+        title="Companion paired", button="Unpair companion",
+        guide="Move the stick to compare both plots. To recalibrate, choose Disconnect steering in Windows first.",
+        hint="Pair again after a UI reload, logout or controller disconnect.",
+    },
+}
+
 function T.MakeStickAnglePanel(e,parent,card)
     local panel=card(parent,20,169,1000,338)
     panel:Hide()
     T.Text(panel,"GameFontNormalLarge","Stick calibration",20,16)
     local status=T.Text(panel,"GameFontHighlight","",20,49)
+    local publicView,displayedState
     local pair=T.Control(panel,"Pair companion",426,18,207,30,function()
-        if S.PairState()=="paired" then T.Say(S.Unpair()) else T.Say(S.Pair()) end
+        local actual=S.PairState()
+        if displayedState=="waiting" and (actual=="waiting" or actual=="ready") then
+            T.Say(S.Unpair())
+        elseif displayedState==actual then
+            if actual=="paired" then T.Say(S.Unpair()) else T.Say(S.Pair()) end
+        end
     end)
+    local cancel=T.Control(panel,"Cancel pairing",653,18,159,30,function()
+        local state=S.PairState()
+        if state=="ready" or state=="waiting" then T.Say(S.Unpair()) end
+    end)
+    cancel:Hide()
     local corrected=T.Control(panel,"Use corrected",653,18,159,30,function() S.Choose(true) end)
     local physical=T.Control(panel,"Use physical",820,18,159,30,function() S.Choose(false) end)
     local raw=plot(panel,"Controller input",22,{.40,.80,1})
-    local output=plot(panel,"Helper output · live",216,{1,.76,.32})
+    local output,showOutput=plot(panel,"Helper output · live",216,{1,.76,.32})
     local preview,showPreview=plot(panel,"Proposed correction",410,{.43,.89,.69})
     local hardware=T.Text(panel,"GameFontHighlightSmall","",22,252)
     local forwardTitle=T.Text(panel,"GameFontNormal","Forward angle (degrees)",653,86)
     local appHelp=T.Text(panel,"GameFontHighlight","Choose Set my forward in the Windows companion and hold your stick forward.",653,117)
     appHelp:SetWidth(320); appHelp:SetWordWrap(true); appHelp:Hide()
-    local publicView
     local angle=T.StyleUIText(CreateFrame("EditBox",nil,panel,"InputBoxTemplate"))
     angle:SetPoint("TOPLEFT",660,-115); angle:SetSize(132,30)
     angle:SetAutoFocus(false); angle:SetMaxLetters(9)
@@ -131,66 +180,68 @@ function T.MakeStickAnglePanel(e,parent,card)
         if source=="preview" then ox,oy=S.Corrected() end
         local route=S.Route()
         local ready=profile~=nil and not InCombatLockdown()
-        status:SetText(S.Status())
+        setText(status,S.Status())
         local state=S.PairState()
         local public=not S.HasLegacyCompanion()
-        if publicView~=public then
-            publicView=public
+        if publicView~=public or displayedState~=state then
+            publicView,displayedState=public,state
             if public then stopCapture(); angle:ClearFocus(); modified=nil end
             angle:SetShown(not public); capture:SetShown(not public); save:SetShown(not public)
-            showPreview(not public); appHelp:SetShown(public)
-            pair:SetShown(public)
-            forwardTitle:SetText(public and "Calibrate in Windows" or "Forward angle (degrees)")
+            showPreview(not public); appHelp:SetShown(public); pair:SetShown(public)
+            cancel:SetShown(public and state=="ready")
+            local compare=not public or state=="paired"
+            showOutput(compare); corrected:SetShown(compare); physical:SetShown(compare); hardware:SetShown(compare)
         end
-        if public then
-            local guide = state=="paired" and "Choose Set my forward in the Windows companion and hold your stick forward."
-                or "Turn off corrected output in the Windows companion, then choose Pair companion here."
-            if appHelp:GetText()~=guide then appHelp:SetText(guide) end
+        raw(x,y); output(ox,oy)
+        local compare=not public or state=="paired"
+        if compare then
+            mark(corrected,route=="corrected",ready and ox~=nil)
+            mark(physical,route=="physical",ready and S.Physical()~=nil)
         end
-        pair.label:SetText(state=="paired" and "Unpair companion" or state=="ready" and "Confirm companion"
-            or state=="waiting" and "Waiting for output" or "Pair companion")
-        T.Mark(pair,state=="paired",ready and T.char.active=="wow" and state~="waiting")
-        T.Mark(corrected,route=="corrected",ready and ox~=nil)
-        T.Mark(physical,route=="physical",ready and S.Physical()~=nil)
+        setText(reference.label,profile and profile.circleRotated and "Physical reference · Device (Rotated)" or "Physical reference · Controller axes")
+        mark(reference,false,ready)
         local delta=S.MeasuredOffset(x,y,ox,oy)
         if delta and source~="preview" then
             if last and math.abs((delta-last+180)%360-180)<.2 then steady=steady+1 else steady=0 end
             last=delta
             if steady>=3 then
                 observed=delta
-                if not modified and not sample and not angle:HasFocus() and angle:GetText()=="" then entered(delta) end
+                if not public and not modified and not sample and not angle:HasFocus() and angle:GetText()=="" then entered(delta) end
             end
         else
             last,steady=nil,0
             if not ox or not x then observed=nil end
         end
-        local saved=S.LastRequest()
         local offset=observed and ("%.1f°"):format(observed) or "—"
-        hardware:SetText(public and ("Measured offset  "..offset) or ("Saved forward  %s      Measured offset  %s"):format(
-            saved and ("%.1f°"):format(saved) or "—",offset))
+        if public then
+            local step=pairSteps[state or "idle"]
+            local canPair=profile~=nil and T.char.active=="wow"
+            local tip=canPair and step.hint or "Choose Analog preset and Analogue stick movement to pair the Windows companion."
+            setText(forwardTitle,step.title); setText(appHelp,step.guide)
+            setText(hint,tip); setText(pair.label,step.button)
+            mark(pair,state=="paired",ready and canPair); mark(cancel,false,ready)
+            if compare then setText(hardware,"Measured offset  "..offset) end
+            return
+        end
+        setText(forwardTitle,"Forward angle (degrees)")
+        local saved=S.LastRequest()
+        setText(hardware,("Saved forward  %s      Measured offset  %s"):format(saved and ("%.1f°"):format(saved) or "—",offset))
         if sample and (not ready or not x or source) then stopCapture() end
         if sample then
             local v=S.Observe(sample,x,y,dt)
             if v then stopCapture(); modified=true; entered(v) end
         end
         local value=numeric(angle:GetText())
-        raw(x,y); output(ox,oy)
         if x and value then preview(S.Rotate(x,y,value)) else preview(nil) end
-        T.Mark(capture,sample~=nil,ready and x~=nil and not source)
-        capture.label:SetText(sample and "Cancel capture" or "Set my forward")
-        T.Mark(save,false,ready and value~=nil and not sample)
-        reference.label:SetText(profile and profile.circleRotated and "Physical reference · Device (Rotated)" or "Physical reference · Controller axes")
-        T.Mark(reference,false,ready)
+        mark(capture,sample~=nil,ready and x~=nil and not source)
+        setText(capture.label,sample and "Cancel capture" or "Set my forward")
+        mark(save,false,ready and value~=nil and not sample)
         local text="Centre the stick, choose Set my forward, then hold it in the direction that feels straight ahead."
         if source=="digital" then text="Four-way movement uses the saved angle. Choose True Analog in Synapse to measure a new forward angle."
         elseif source=="preview" then text="Arrow input detected. The proposed correction uses your saved angle while the four-way controller connects." end
         if sample then text=sample.centered and "Hold the stick steady in your forward direction. Escape cancels." or "Release the stick to centre it. Escape cancels."
         elseif modified then text=value and "Check the proposed correction, then save the angle to apply it to the Windows companion." or "Enter an angle from −180 to 180 degrees." end
-        if public then
-            text=state=="paired" and "Both plots show live input. Pair again after a UI reload, logout or controller disconnect."
-                or "Pairing links the public Windows companion to the Analog preset for this WoW session."
-        end
-        hint:SetText(text)
+        setText(hint,text)
     end)
     return panel
 end

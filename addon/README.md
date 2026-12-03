@@ -42,12 +42,14 @@ For digital directions, choose **Keybindings → Keypad → D-pad → 4-way** or
 
 ### Pair the optional Windows companion
 
-Follow the [Windows companion instructions](../companion/README.md) to install the driver and app. The public companion corrects the angle of a **True Analog** stick. Deck can still display directions from movement keys in a digital setup. Synapse profile switching and four-way angle correction require the separate legacy bridge.
+Install the optional app for a **True Analog** stick. Its two dials let you calibrate in Windows before connecting it to WoW. For corrected steering, also install the driver listed in the [Windows companion guide](../companion/README.md).
 
-1. Select **Analog preset** and enable gamepad input in WoW. Begin with the companion’s corrected output **off** and other Xbox 360 controllers disconnected.
-2. In **Compass → Stick calibration**, click **Pair companion**. In Windows, turn corrected output on within 60 seconds.
-3. Return to WoW and click **Confirm companion**. Check the controller input and helper output plots while moving the stick. **Set my forward** in the Windows companion adjusts the angle.
-4. Repeat pairing after a UI reload, logout or controller disconnect. To stop, choose **Unpair companion** and turn off Windows output. The equivalent chat commands are **`/tartarus pair`** for each pairing step and **`/tartarus unpair`** to finish.
+1. With steering disconnected, choose **Set my forward** in the companion. Centre the stick, then hold it steadily in your comfortable forward direction.
+2. In WoW, enable gamepad input and select **Analog preset**. When your character is stopped and out of combat, disconnect other Xbox 360 controllers or emulators. Open **Compass → Stick calibration** and choose **Pair companion**.
+3. In Windows, choose **Enable steering** and let the stick centre. Within 60 seconds of starting pairing, return to WoW and choose **Confirm companion**. Choose **Cancel pairing** if the controller that appeared is unfamiliar.
+4. Check forward, right and a partial push on both plots. To stop or recalibrate, choose **Unpair companion** in WoW and **Disconnect steering** in Windows.
+
+Repeat pairing after a UI reload, logout or controller disconnect. You can also use **`/tartarus pair`** to begin and confirm, and **`/tartarus unpair`** to disconnect. For a digital setup, Deck can display the direction from your movement keys. Synapse profile switching and four-way angle correction require the legacy bridge.
 
 ## Build and test
 

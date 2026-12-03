@@ -893,6 +893,7 @@ local function makeAppearancePage(e, page)
     e.hideUnused:SetScript("OnLeave",function() GameTooltip:Hide() end)
     e.mouseGroups=T.Control(layout,"Mouse groups…",248,105,232,29,T.OpenMouseGroups)
     local companion = card(display,20,441,1000,66)
+    e.legacyBridge=companion
     T.Text(companion,"GameFontHighlight","Legacy profile bridge",16,24)
     e.syncStatus = T.Text(companion,"GameFontHighlightSmall","",200,25)
     e.syncApply = T.Control(companion,"Sync preset now",558,18,204,30,function()
@@ -1007,7 +1008,7 @@ local function makeEditor()
             local p=T.db[id]
             if p then
                 GameTooltip:AddLine("Movement · "..(movementNames[p.move] or p.move),1,1,1)
-                if T.db.followSynapse ~= false then GameTooltip:AddLine("Synapse preset link · "..T.names[id],0.6,0.86,0.76) end
+                if T.StickAngle.HasLegacyCompanion() and T.db.followSynapse ~= false then GameTooltip:AddLine("Synapse preset link · "..T.names[id],0.6,0.86,0.76) end
             else GameTooltip:AddLine("Use your regular WoW bindings and action bars.",1,1,1) end
             GameTooltip:Show()
         end)
@@ -1140,7 +1141,10 @@ end
 
 function T.UpdateSynapseStatus()
     local e = editor
-    if not (e and e.syncToggle and e.syncToggle:IsVisible()) then return end
+    if not (e and e.syncToggle and e.legacyBridge:GetParent():IsVisible()) then return end
+    local available=T.StickAngle.HasLegacyCompanion() or T.db.followSynapse==true
+    e.legacyBridge:SetShown(available)
+    if not available then return end
     local follows = T.db.followSynapse ~= false
     e.syncStatus:SetText(T.StickAngle.SyncStatus())
     e.syncApply:SetShown(follows and T.char.active ~= "off")

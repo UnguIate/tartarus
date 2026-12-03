@@ -33,7 +33,7 @@ internal sealed class StickView : Control
     }
 }
 
-internal sealed class MainForm : Form
+internal sealed partial class MainForm : Form
 {
     private static readonly string settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Tartarus Deck", "forward-angle.txt");
@@ -73,7 +73,7 @@ internal sealed class MainForm : Form
         actions.Controls.Add(calibrate);
         actions.Controls.Add(steering);
         layout.Controls.Add(actions, 0, 3);
-        layout.Controls.Add(new Label { AutoSize = true, Text = "Minimize to keep steering connected. Close the window to disconnect." }, 0, 4);
+        layout.Controls.Add(new Label { AutoSize = true, Text = "Minimize or close to keep running in the tray. Use Exit companion to disconnect and quit." }, 0, 4);
         try
         {
             if (File.Exists(settings) && decimal.TryParse(File.ReadAllText(settings), NumberStyles.Float,
@@ -96,29 +96,25 @@ internal sealed class MainForm : Form
         calibrate.Click += (_, _) => { capture = capture == null ? new ForwardCalibration() : null; notice = null; };
         steering.Click += (_, _) =>
         {
-
             notice = null;
             bridge.SetSteering(!bridge.SteeringRequested);
         };
         Deactivate += (_, _) => { if (capture != null) capture = new ForwardCalibration(); };
         refresh.Tick += (_, _) => RefreshView();
-        refresh.Start();
-        FormClosed += (_, _) => { refresh.Stop(); refresh.Dispose(); bridge.Dispose(); };
-        RefreshView();
+        SetUpTray();
     }
 
     private void RefreshView()
     {
-        refresh.Interval = WindowState == FormWindowState.Minimized ? 250 : 32;
-        if (WindowState == FormWindowState.Minimized) return;
         var state = bridge.State;
+        refresh.Interval = state.Connected ? 32 : 250;
         if (!state.Connected) capture = null;
         bool requested = bridge.SteeringRequested;
         if (ContainsFocus && capture?.Observe(state.Raw) is double measured)
         {
             capture = null;
             degrees.Value = Math.Clamp((decimal)Math.Round(measured, 1), degrees.Minimum, degrees.Maximum);
-            notice ??= $"Captured forward at {degrees.Value:0.0}°.";
+            notice ??= $"Captured forward at {degrees.Value:0.0}Â°.";
         }
         status.Text = capture?.Prompt ?? (state.Message.Length > 0 ? state.Message :
             notice ?? (state.Steering ? "Steering is connected. In WoW, type /tartarus pair to confirm." : Standby));

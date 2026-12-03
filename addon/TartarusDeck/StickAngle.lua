@@ -14,8 +14,11 @@ local movementCommands={UP="MOVEFORWARD",DOWN="MOVEBACKWARD",LEFT="STRAFELEFT",R
 local fallback, silentSince, recovered, watch, monitor
 -- ViGEm uses the same identity as a normal Xbox 360 controller. A public
 -- companion is recognized only within a pairing session confirmed by the user.
-local pairing, paired, retired
-local standardID, standardCount
+local pairing, retired
+local standardCount, changingDevices, legacyVisible
+local function pairedID()
+    return pairing and pairing.confirmed and pairing.output
+end
 
 local function gamepadEnabled()
     return C_GamePad and (not C_GamePad.IsEnabled or C_GamePad.IsEnabled())
@@ -84,13 +87,13 @@ local function standardPad(state)
 end
 
 local function cancelPairing()
-    if paired then retired=paired end
-    pairing,paired=nil,nil
+    retired=pairedID() or retired
+    pairing=nil
 end
 
 local function deviceKind(state,id)
     if not state then return end
-    if paired and id==paired and standardPad(state) then return "corrected" end
+    if id and id==pairedID() and standardPad(state) then return "corrected" end
     if state.vendorID==0x1532 and state.productID==0x02eb then return "physical" end
     if state.vendorID==0x1209 and (state.productID==9 or state.productID==11 or synapseProfiles[state.productID]) then
         return "corrected"
@@ -110,14 +113,15 @@ local function release(retiredID)
             local saved = char.stickPreviousDevice
             if previous ~= 0 then
                 local state = C_GamePad.GetDeviceRawState(previous)
-                if not state or (type(saved)=="table" and (saved.vendor~=state.vendorID or saved.product~=state.productID)) then
+                if not state or type(saved)~="table" or saved.vendor~=state.vendorID or saved.product~=state.productID then
                     previous = 0
                 end
             end
-            if not setSelection(previous) then return end
+            if not setSelection(previous) then return false end
         end
     end
     forgetSelection(char)
+    return true
 end
 
 function S.ReportedProfile()
@@ -170,10 +174,16 @@ end
 local function scan(explicit)
     if not T.char or not C_GamePad or not C_CVar or leaving then return end
     local p, v, np, nv, reported, keys = nil, nil, 0, 0, nil, false
-    standardID,standardCount=nil,0
+    local standardID, previousMatches
+    local previous=T.char.stickPreviousDevice or (pairing and pairing.previousDevice)
+    if type(previous)~="table" then previous=nil end
+    standardCount,previousMatches=0,0
     local combined=C_GamePad.GetCombinedDeviceID and C_GamePad.GetCombinedDeviceID()
     for _, id in ipairs(C_GamePad.GetAllDeviceIDs() or {}) do
         local r = id~=combined and C_GamePad.GetDeviceRawState(id)
+        if previous and r and r.vendorID==previous.vendor and r.productID==previous.product then
+            previousMatches=previousMatches+1
+        end
         local kind = deviceKind(r)
         if kind == "physical" then p, np = id, np+1
         elseif kind == "corrected" then
@@ -183,25 +193,40 @@ local function scan(explicit)
             standardID,standardCount=id,standardCount+1
         end
     end
-    if paired or pairing then
-        if np~=1 or nv~=0 or standardCount>1 or not gamepadEnabled()
-            or (paired and paired~=standardID) or (pairing and (GetTime()>=pairing.deadline or not S.Profile() or T.char.active~="wow")) then
+    if previousMatches>1 then previous.shared=true end
+    changingDevices=nil
+    if pairing then
+        if np~=1 or p~=pairing.source or nv~=0 or standardCount>1 or not gamepadEnabled()
+            or (pairing.output and pairing.output~=standardID)
+            or (not pairing.confirmed and (GetTime()>=pairing.deadline or not S.Profile() or T.char.active~="wow")) then
             cancelPairing()
+        elseif standardID then
+            pairing.output=standardID
+            if pairing.confirmed then v,nv=standardID,1 end
         end
     end
-    if paired then v,nv=paired,1 end
     if v~=corrected or keys~=fourWay then fallback,silentSince,recovered=nil,nil,nil end
     if p ~= physical or v ~= corrected then suppressed = nil end
     physical, corrected, ambiguous = p, v, np > 1 or nv > 1
     fourWay=keys
     -- A keyboard-only Synapse keymap can remove the physical XInput interface.
     -- The unique helper pad still reports the active profile independently.
-    observeProfile(not ambiguous and reported or nil)
+    local observed=not ambiguous and reported or nil
+    local profileChanged=observed~=reportedProfile
+    observeProfile(observed)
+    local legacy=S.HasLegacyCompanion()
+    if legacyVisible~=legacy then
+        legacyVisible=legacy
+        -- observeProfile already refreshed the editor when it received a preset.
+        if not profileChanged and T.UpdateSynapseStatus then T.UpdateSynapseStatus() end
+    end
     if InCombatLockdown() then return end
     failure = nil
-    if retired then
-        if T.char.stickOwner==retired then release(retired) end
-        retired=nil
+    local outstanding=T.char.stickPendingReturn or retired
+    if outstanding then
+        local owner=T.char.stickOwner
+        if owner and (outstanding==true or owner==outstanding) and not release(outstanding) then return end
+        retired,T.char.stickPendingReturn=nil,nil
     end
     local profile, char, current = S.Profile(), T.char, selection()
     if char.stickOwner then
@@ -230,7 +255,11 @@ local function scan(explicit)
         if not char.stickOwner then
             local state = previous~=0 and C_GamePad.GetDeviceRawState(previous)
             char.stickPrevious = previous
-            char.stickPreviousDevice = state and {vendor=state.vendorID, product=state.productID} or nil
+            if pairing and previous==pairing.previous then
+                char.stickPreviousDevice=pairing.previousDevice
+            else
+                char.stickPreviousDevice = state and {vendor=state.vendorID, product=state.productID} or nil
+            end
         end
         char.stickOwner = target
     end
@@ -281,34 +310,37 @@ function S.Choose(useCorrection)
 end
 
 function S.HasLegacyCompanion()
-    return corrected~=nil and paired==nil and not ambiguous
+    return corrected~=nil and not pairedID() and corrected~=retired and not changingDevices and not ambiguous
 end
 
 function S.PairState()
-    if paired then return "paired" end
-    if pairing then return standardID and "ready" or "waiting" end
+    if pairedID() then return "paired" end
+    if pairing then return pairing.output and "ready" or "waiting" end
 end
 
 function S.Pair()
     if InCombatLockdown() then return "Pair your companion after combat." end
     if not S.Profile() or T.char.active~="wow" then return "Select the Analog preset and analogue stick movement first." end
     if not gamepadEnabled() or not C_CVar then return "Enable gamepad input in WoW first." end
+    local priorPairing=pairing
     S.Scan()
-    if paired then return "The Windows companion is already paired." end
-    if not physical or ambiguous or corrected then return "Pair with one physical Tartarus in analogue mode and the helper output off." end
+    if priorPairing and not pairing then return "Pairing expired or the controllers changed. Turn off steering in Windows, then start pairing again." end
+    if retired or T.char.stickPendingReturn then return "WoW is still restoring the previous controller. Try pairing again shortly." end
+    if pairedID() then return "The Windows companion is already paired." end
+    if not physical or ambiguous or corrected then return "Pair with one physical Tartarus in analogue mode and Windows steering off." end
     if not pairing then
-        if standardCount~=0 then return "Turn off companion output and disconnect other Xbox 360 controllers before pairing." end
+        if standardCount~=0 then return "Turn off steering in Windows and disconnect other Xbox 360 controllers before pairing." end
         local previous=selection()
         local prior=previous~=0 and C_GamePad.GetDeviceRawState(previous)
-        pairing={deadline=GetTime()+60,previous=previous,previousDevice=prior and {vendor=prior.vendorID,product=prior.productID} or nil}
-        return "Turn on corrected output in the Windows companion within 60 seconds, then confirm in WoW with /tartarus pair."
+        pairing={source=physical,deadline=GetTime()+60,previous=previous,previousDevice=prior and {vendor=prior.vendorID,product=prior.productID} or nil}
+        return "Choose Enable steering in Windows within 60 seconds, then confirm in WoW with /tartarus pair."
     end
-    if not standardID then return "Waiting for corrected output. Enable it in the Windows companion, then confirm." end
+    if not pairing.output then return "Choose Enable steering in the Windows companion, then confirm." end
     -- WoW may have selected the newly attached pad before confirmation.
-    if selection()==standardID and not T.char.stickOwner then
-        T.char.stickOwner,T.char.stickPrevious,T.char.stickPreviousDevice=standardID,pairing.previous,pairing.previousDevice
+    if selection()==pairing.output and not T.char.stickOwner then
+        T.char.stickOwner,T.char.stickPrevious,T.char.stickPreviousDevice=pairing.output,pairing.previous,pairing.previousDevice
     end
-    paired,pairing=standardID,nil
+    pairing.confirmed=true
     S.Choose(true)
     return "Windows companion paired. "..S.Status()
 end
@@ -317,7 +349,7 @@ function S.Unpair()
     if InCombatLockdown() then return "Unpair your companion after combat." end
     cancelPairing()
     S.Scan()
-    return "Pairing cleared. Turn off corrected output in the Windows companion."
+    return "Pairing cleared. Choose Disconnect steering in the Windows companion."
 end
 
 function S.Follow(on)
@@ -433,8 +465,9 @@ function S.RequestProfile(id, onlyIfChanged)
 end
 
 local function selectedRoute()
-    if not C_CVar or ambiguous then return end
+    if not C_CVar or ambiguous or changingDevices then return end
     local id=selection()
+    if (retired and id==retired) or (T.char and T.char.stickPendingReturn and id==T.char.stickOwner) then return end
     if corrected and id==corrected then return "corrected",id end
     if physical and id==physical then return "physical",id end
     if id==0 then return "combined",id end
@@ -450,8 +483,8 @@ function S.Status()
     if not S.Profile() then return "Select a profile with Analogue stick movement." end
     if not C_GamePad or (C_GamePad.IsEnabled and not C_GamePad.IsEnabled()) then return "Gamepad input is off in WoW." end
     if ambiguous then return "Multiple matching controllers are connected." end
-    if pairing then
-        return standardID and "New controller found. Confirm the companion you just enabled." or "Waiting for you to turn on corrected output in Windows."
+    if pairing and not pairing.confirmed then
+        return pairing.output and "New controller found. Confirm the companion you just enabled." or "Choose Enable steering in the Windows companion."
     end
     if not physical and not S.FourWay() then return "Waiting for the physical Tartarus V2 Pro." end
     if failure then return "WoW could not change the active controller." end
@@ -474,7 +507,7 @@ end
 -- Both devices use the standard Xbox mapping in Forever's GamePadConfig_Default.json.
 -- Read before WoW's per-axis dead zones. SDL reports the upward raw Y direction as negative.
 local function stick(id,kind)
-    if id and not ambiguous then
+    if id and not ambiguous and not changingDevices then
         local state = C_GamePad.GetDeviceRawState(id)
         local axes = deviceKind(state,id)==kind and state.rawAxes
         if axes and type(axes[1]) == "number" and type(axes[2]) == "number" then return axes[1], -axes[2] end
@@ -485,10 +518,21 @@ function S.Physical() return stick(physical,"physical") end
 function S.Corrected() return stick(corrected,"corrected") end
 
 local diagonal=1/math.sqrt(2)
+-- WoW's named PAD buttons have fixed indices. The button state and the
+-- player's bindings can change each sample, so cache only the index.
+local padIndices={}
+local function padDown(buttons,binding)
+    if not buttons or not C_GamePad.ButtonBindingToIndex then return end
+    local index=padIndices[binding]
+    if index==nil then
+        index=C_GamePad.ButtonBindingToIndex(binding)
+        padIndices[binding]=index
+    end
+    return index and buttons[index+1]
+end
+
 local function digitalPressed(key,binding,buttons)
-    if IsKeyDown and IsKeyDown(key,true) then return 1 end
-    local index=buttons and C_GamePad.ButtonBindingToIndex(binding)
-    return index and buttons[index+1] and 1 or 0
+    return ((IsKeyDown and IsKeyDown(key,true)) or padDown(buttons,binding)) and 1 or 0
 end
 
 local function hatButtons()
@@ -497,8 +541,8 @@ local function hatButtons()
         return state and state.buttons
     end
 end
-local function digitalDirection(withHat)
-    local buttons=withHat and hatButtons()
+local function digitalDirection(withHat,buttons)
+    if withHat and buttons==nil then buttons=hatButtons() end
     -- The companion combines the keyboard and the controller hat per direction.
     -- The same switch reported twice must count once, and opposite switches cancel.
     local x=digitalPressed("RIGHT","PADDRIGHT",buttons)-digitalPressed("LEFT","PADDLEFT",buttons)
@@ -525,8 +569,8 @@ local function selectedStick(route,id)
             end
             local v=sticks[movementIndex]
             if v and type(v.x)=="number" and type(v.y)=="number" then
-                if v.len==0 then return 0,0 end
-                return v.x,v.y
+                if v.len==0 then return 0,0,state.buttons end
+                return v.x,v.y,state.buttons
             end
         end
     end
@@ -545,8 +589,7 @@ local function moves(key,dir)
 end
 local function boundArrow(key,pad,buttons)
     if IsKeyDown and IsKeyDown(key,true) and moves(key,key) then return 1 end
-    local index=buttons and C_GamePad.ButtonBindingToIndex(pad)
-    return index and buttons[index+1] and moves(pad,key) and 1 or 0
+    return padDown(buttons,pad) and moves(pad,key) and 1 or 0
 end
 
 -- A selected virtual device can remain connected but silent. Restore the
@@ -577,15 +620,15 @@ end
 -- A four-way switch can move the character through ordinary keyboard bindings
 -- while every controller Movement axis is centred. Report that observed direction
 -- separately from a corrected sample. The saved calibration belongs to the bridge.
-function S.MovementKeys()
+function S.MovementKeys(buttons)
     if not S.Profile() or T.char.active~="wow" or ambiguous then return end
     local x,y
     if S.FourWay() and T.DeckOverride and T.DeckOverride("UP")=="TARTARUSDECK_FOURWAY" then
-        x,y=digitalDirection(true)
+        x,y=digitalDirection(true,buttons)
     else
         -- Stock four-way key output also works when the companion hasn't switched
         -- product yet. A key used for an ability must never become a HUD bearing.
-        local buttons=hatButtons()
+        if buttons==nil then buttons=hatButtons() end
         x=boundArrow("RIGHT","PADDRIGHT",buttons)-boundArrow("LEFT","PADDLEFT",buttons)
         y=boundArrow("UP","PADDUP",buttons)-boundArrow("DOWN","PADDDOWN",buttons)
         if x~=0 and y~=0 then x,y=x*diagonal,y*diagonal end
@@ -596,8 +639,8 @@ end
 function S.ActiveMovement()
     local route,id=selectedRoute()
     if not route then return nil,nil,"Unavailable" end
-    local x,y
-    if gamepadEnabled() then x,y=selectedStick(route,id) end
+    local x,y,buttons
+    if gamepadEnabled() then x,y,buttons=selectedStick(route,id) end
     if route~="other" and (not x or x*x+y*y<=.01) then
         if route=="corrected" and S.FourWay() and gamepadEnabled() then
             -- Some four-way mappings expose the virtual left axes but no live
@@ -605,7 +648,7 @@ function S.ActiveMovement()
             local cx,cy=S.Corrected()
             if cx and cx*cx+cy*cy>=.5 then return cx,cy,"4-way output" end
         end
-        local dx,dy=S.MovementKeys()
+        local dx,dy=S.MovementKeys(route=="physical" and buttons or nil)
         if dx then return dx,dy,"4-way input" end
     end
     return x,y,x and movementNames[route] or "Unavailable"
@@ -692,12 +735,39 @@ frame:SetScript("OnEvent", function(_, event, name)
     if not T.char then return end
     if event == "PLAYER_LOGOUT" then
         leaving = true
-        if C_GamePad and C_CVar then release(); publishPreference() end
+        if C_GamePad and C_CVar then
+            local char=T.char
+            local owner=char.stickOwner
+            if owner and selection()==owner then
+                local public=pairedID() or retired
+                local pendingReturn=char.stickPendingReturn or (public==owner and owner) or true
+                if InCombatLockdown() or not release(pendingReturn) then
+                    -- Only the owed restore survives reload. Pairing consent expires.
+                    char.stickPendingReturn=pendingReturn
+                    if type(char.stickPreviousDevice)=="table" and char.stickPreviousDevice.shared then
+                        char.stickPrevious,char.stickPreviousDevice=0,nil
+                    end
+                else
+                    char.stickPendingReturn=nil
+                end
+            else
+                forgetSelection(char)
+                char.stickPendingReturn=nil
+            end
+            publishPreference()
+        end
         return
     end
     -- This event carries no device ID. Invalidate immediately so a replacement
     -- controller reusing the same numeric slot cannot inherit the pairing.
-    if event=="GAME_PAD_DISCONNECTED" and (paired or pairing) then cancelPairing() end
+    if event=="GAME_PAD_CONNECTED" or event=="GAME_PAD_DISCONNECTED" then changingDevices=true end
+    if event=="GAME_PAD_DISCONNECTED" then
+        local previous=T.char.stickPreviousDevice
+        -- These events carry no instance ID. If two indistinguishable devices
+        -- were present, a surviving model in the same slot cannot prove identity.
+        if type(previous)=="table" and previous.shared then T.char.stickPrevious,T.char.stickPreviousDevice=0,nil end
+        cancelPairing()
+    end
     if event=="CVAR_UPDATE" then
         local key=type(name)=="string" and name:lower():gsub("_","")
         if key~=cvar:lower() and key~="gamepadenable" then return end

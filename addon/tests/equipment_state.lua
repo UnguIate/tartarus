@@ -66,7 +66,7 @@ local function flush()
     local active=pending;pending={}
     for _,cb in ipairs(active) do cb() end
 end
-local function send(event) listener.scripts.OnEvent(listener,event) end
+local function send(event,slot) listener.scripts.OnEvent(listener,event,slot) end
 local duplicate=CreateFrame("Frame",nil,UIParent)
 T.PaintEquipmentIndicator(duplicate,a)
 local originalState,reads=T.EquipmentState,0
@@ -74,7 +74,13 @@ T.EquipmentState=function(slot)
     if slot==a then reads=reads+1 end
     return originalState(slot)
 end
+send("ACTIONBAR_SLOT_CHANGED",b);send("ACTIONBAR_SLOT_CHANGED",b)
+assert(#pending==1);flush();assert(reads==0,"an unrelated slot change scanned equipment on the whole deck")
+send("ACTIONBAR_SLOT_CHANGED",a);send("ACTIONBAR_SLOT_CHANGED",b)
+flush();assert(reads==1,"two dirty slots in one frame should share one pass")
+reads=0
 wornSet=11
+send("ACTIONBAR_SLOT_CHANGED",b)
 send("PLAYER_EQUIPMENT_CHANGED"); send("BAG_UPDATE_DELAYED"); send("EQUIPMENT_SWAP_FINISHED")
 assert(#pending==1)
 flush()

@@ -21,6 +21,7 @@ try {
     dotnet publish $project -c Release -r win-x64 --self-contained true --artifacts-path $assets -o $publish --nologo "-p:RuntimeFrameworkVersion=$RuntimeVersion" -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
     if ($LASTEXITCODE) { throw "Publish failed with exit code $LASTEXITCODE." }
     Copy-Item -LiteralPath (Join-Path $publish 'TartarusDeckCompanion.exe'),(Join-Path $PSScriptRoot 'README.md'),(Join-Path $PSScriptRoot 'forward-guide.png') -Destination $stage
+    Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'LICENSE') -Destination $stage
     $lic = Join-Path $stage 'licenses'
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licenses') -Destination $lic -Recurse
     $json = Get-ChildItem -LiteralPath $assets -Recurse -Filter 'project.assets.json' -File | Select-Object -First 1
@@ -45,8 +46,8 @@ try {
     if ((Get-FileHash -LiteralPath $exe).Hash -ne (Get-FileHash -LiteralPath (Join-Path $stage 'TartarusDeckCompanion.exe')).Hash) { throw 'Executable failed ZIP verification.' }
     $report = Join-Path $tmp 'offline-check.txt'
     $check = Start-Process -FilePath $exe -ArgumentList @('--check-offline',('"' + $report + '"')) -WindowStyle Hidden -PassThru -Wait
+    if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report }
     if ($check.ExitCode -ne 0) { throw "Packaged executable failed offline diagnostics (exit $($check.ExitCode))." }
-    Get-Content -LiteralPath $report
     $final = Join-Path $out ([IO.Path]::GetFileName($archive))
     Copy-Item -LiteralPath $archive -Destination $final -Force
     Get-FileHash -LiteralPath $final

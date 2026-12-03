@@ -1,5 +1,5 @@
 local _, T = ...
-local button, picker, status, syncLabel
+local button, picker, status
 local profileLabels = {}
 
 function T.UpdateProfileIndicator()
@@ -7,7 +7,6 @@ function T.UpdateProfileIndicator()
     for id, label in pairs(profileLabels) do
         label:SetText((id == T.char.active and "|cff65dfae●|r  " or "    ") .. T.profileLabels[id])
     end
-    syncLabel:SetText("Synapse sync · " .. (T.db.followSynapse ~= false and "On" or "Off"))
     if T.pending then
         status:SetText("Click keypad for " .. T.profileLabels[T.pending])
     elseif T.char.bars and T.combatLayoutProfile and T.combatLayoutProfile ~= T.char.active then
@@ -34,19 +33,12 @@ local function makePicker()
         profileLabels[id] = T.Text(row, "GameFontHighlight", "", 5, 5)
     end
     local footer = CreateFrame("Frame", nil, picker, "SecureHandlerStateTemplate")
-    footer:SetSize(160, 58)
+    footer:SetSize(160, 30)
     footer:SetPoint("TOP", picker, "BOTTOM")
     T.Fill(footer, "BACKGROUND", 0.045, 0.07, 0.085, 0.98)
     T.Control(footer, "Edit panels", 4, 2, 152, 25, function()
         if not InCombatLockdown() then picker:Hide(); T.OpenPanels() end
     end)
-    local sync = T.Control(footer, "", 4, 29, 152, 25, function()
-        if not InCombatLockdown() then
-            T.StickAngle.Follow(T.db.followSynapse == false)
-            T.UpdateProfileIndicator()
-        end
-    end)
-    syncLabel = sync.label
     RegisterStateDriver(footer, "visibility", "[combat] hide; show")
     picker:Hide()
     button:SetFrameRef("picker", picker)
