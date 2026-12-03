@@ -6,7 +6,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>1.48.2</Version>
+    <Version>1.48.3</Version>
     <ApplicationIcon>TartarusDeck.ico</ApplicationIcon>
     <AssemblyName>TartarusDeckCompanion</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
