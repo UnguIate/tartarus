@@ -1,4 +1,5 @@
 using Nefarius.ViGEm.Client;
+using Nefarius.ViGEm.Client.Exceptions;
 using Nefarius.ViGEm.Client.Targets;
 using Nefarius.ViGEm.Client.Targets.Xbox360;
 
@@ -210,8 +211,9 @@ internal sealed class ControllerBridge : IDisposable
                 {
                     requested = false;
                     try { Disconnect(); } catch { /* Device may already have disappeared. */ }
-                    message = problem.GetType().Name.Contains("Bus", StringComparison.OrdinalIgnoreCase)
-                        ? "Steering needs the ViGEmBus driver. Calibration is available without it." : problem.GetBaseException().Message;
+                    var cause = problem.GetBaseException();
+                    message = cause is VigemBusNotFoundException or VigemBusVersionMismatchException
+                        ? "To enable steering, run Companion Setup and select the ViGEmBus driver." : cause.Message;
                     Publish(present, false, default, default, message);
                 }
                 wake.WaitOne(interval);

@@ -42,7 +42,7 @@ For digital directions, choose **Keybindings → Keypad → D-pad → 4-way** or
 
 ### Pair the optional Windows companion
 
-Install the optional app for a **True Analog** stick. Its two dials let you calibrate in Windows before connecting it to WoW. For corrected steering, also install the driver listed in the [Windows companion guide](../companion/README.md).
+For a **True Analog** stick, run the Windows companion installer. Leave the ViGEmBus driver selected for corrected steering in WoW. You can skip the driver if you only want to calibrate and see the two dials. [Windows companion installer and guide](../companion/README.md)
 
 1. With steering disconnected, choose **Set my forward** in the companion. Centre the stick, then hold it steadily in your comfortable forward direction.
 2. In WoW, enable gamepad input and select **Analog preset**. When your character is stopped and out of combat, disconnect other Xbox 360 controllers or emulators. Open **Compass → Stick calibration** and choose **Pair companion**.

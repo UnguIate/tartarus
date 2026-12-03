@@ -24,7 +24,7 @@ class ReleaseChecks(unittest.TestCase):
         self.uploads = []
         self.cf_calls = 0
         self.fail_publication_once = False
-        self.files = {release.ADDON: b"tested add-on", release.COMPANION: b"tested x64"}
+        self.files = {release.ADDON: b"tested add-on", release.COMPANION: b"tested x64", release.SETUP: b"tested setup"}
         self.patch("view", self.view)
         self.patch("gh", self.gh)
         self.patch("checked_run", lambda: "55")
@@ -54,8 +54,9 @@ class ReleaseChecks(unittest.TestCase):
             return args[args.index(name) + 1]
         if args[:2] == ("run", "download"):
             self.assertEqual(args[2], "55")
-            name = release.ADDON if flag("--name") == "addon" else release.COMPANION
-            (Path(flag("--dir")) / name).write_bytes(self.files[name])
+            for name, data in self.files.items():
+                if (name == release.ADDON) == (flag("--name") == "addon"):
+                    (Path(flag("--dir")) / name).write_bytes(data)
         elif args[:2] == ("release", "create"):
             self.assertIsNone(self.remote)
             self.remote = {"body": Path(flag("--notes-file")).read_text(), "isDraft": True, "url": "test release"}
@@ -72,8 +73,8 @@ class ReleaseChecks(unittest.TestCase):
                 self.remote["body"] = Path(flag("--notes-file")).read_text()
             else:
                 self.latest_flag = "--latest" in args
-                self.assertEqual(self.assets[release.ADDON], self.files[release.ADDON])
-                self.assertEqual(self.assets[release.COMPANION], self.files[release.COMPANION])
+                for name, expected in self.files.items():
+                    self.assertEqual(self.assets[name], expected)
                 self.remote["isDraft"] = False
         elif args[:2] == ("release", "download"):
             (Path(flag("--dir")) / release.ADDON).write_bytes(self.assets[release.ADDON])
@@ -103,8 +104,24 @@ class ReleaseChecks(unittest.TestCase):
         self.assertEqual(self.cf_calls, 0)
         self.assertEqual(self.publisher.submit(None), 1234)
         self.assertEqual(self.publisher.submit(None), 1234)
-        self.assertEqual(self.uploads, [release.ADDON, release.COMPANION, release.SUMS])
+        self.assertEqual(self.uploads, [release.ADDON, release.COMPANION, release.SETUP, release.SUMS])
         self.assertEqual(self.cf_calls, 1)
+
+    def test_missing_setup_stops_before_draft_creation(self):
+        del self.files[release.SETUP]
+        with self.assertRaisesRegex(release.ReleaseError, "missing TartarusDeckCompanion-Setup"):
+            self.publisher.submit(None)
+        self.assertIsNone(self.remote)
+        self.assertEqual(self.cf_calls, 0)
+
+    def test_portable_only_release_can_resume_its_original_receipt(self):
+        del self.files[release.SETUP]
+        self.publisher = release.Publisher("1.48.2", "old-commit", self.directory, {})
+        self.patch("checked_run", lambda: "55")
+        self.patch("gh", self.gh)
+        hashes = self.publisher.tested_build()
+        self.assertEqual(set(hashes), {release.ADDON, release.COMPANION, release.SUMS})
+        self.assertEqual(self.publisher.tested_build(), hashes)
 
     def test_mismatched_draft_is_never_overwritten(self):
         self.fail_publication_once = True
@@ -135,7 +152,7 @@ class ReleaseChecks(unittest.TestCase):
     def test_swapped_published_file_cannot_reach_curseforge(self):
         (self.directory / "publisher-id").write_text("local")
         self.publisher.publish_github(None, "local")
-        self.assets[release.ADDON] = b"replacement after release"
+        self.assets[release.SETUP] = b"replacement after release"
         with self.assertRaisesRegex(release.ReleaseError, "differs from the tested"):
             self.publisher.submit(None)
         self.assertEqual(self.cf_calls, 0)

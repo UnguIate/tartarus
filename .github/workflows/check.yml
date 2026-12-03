@@ -50,15 +50,38 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.x'
-      - name: Publish the x64 download and run its offline diagnostics
+      - name: Build the x64 installer and portable ZIP
         shell: pwsh
         run: ./companion/package.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'companion-release')
+      - name: Install and uninstall the companion with steering deselected
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'companion-release'
+          $install = Join-Path $env:RUNNER_TEMP 'Companion Install Test'
+          $portable = Join-Path $env:RUNNER_TEMP 'portable-comparison'
+          $setup = Join-Path $out 'TartarusDeckCompanion-Setup-Windows-x64.exe'
+          $options = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', '/MERGETASKS=!steeringdriver', ('/DIR="{0}"' -f $install))
+          $installed = Start-Process $setup -ArgumentList $options -WindowStyle Hidden -Wait -PassThru
+          if ($installed.ExitCode -ne 0) { throw "Setup returned $($installed.ExitCode)." }
+          Expand-Archive -LiteralPath (Join-Path $out 'TartarusDeckCompanion-Windows-x64.zip') -DestinationPath $portable
+          foreach ($file in Get-ChildItem -LiteralPath $portable -Recurse -File) {
+              $name = [IO.Path]::GetRelativePath($portable, $file.FullName)
+              if ((Get-FileHash -LiteralPath (Join-Path $install $name)).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+                  throw "Installed file differs from the verified portable ZIP: $name"
+              }
+          }
+          $uninstall = Start-Process (Join-Path $install 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -WindowStyle Hidden -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $install 'TartarusDeckCompanion.exe'))) {
+              throw 'Companion uninstall failed.'
+          }
       - name: Keep the tested companion for the release
         if: github.ref_type == 'tag'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: companion
-          path: ${{ runner.temp }}/companion-release/TartarusDeckCompanion-Windows-x64.zip
+          path: |
+            ${{ runner.temp }}/companion-release/TartarusDeckCompanion-Windows-x64.zip
+            ${{ runner.temp }}/companion-release/TartarusDeckCompanion-Setup-Windows-x64.exe
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

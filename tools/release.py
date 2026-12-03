@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = "UnguIate/tartarus"
 ADDON = "TartarusDeck.zip"
 COMPANION = "TartarusDeckCompanion-Windows-x64.zip"
+SETUP = "TartarusDeckCompanion-Setup-Windows-x64.exe"
 SUMS = "SHA256SUMS.txt"
 VERSION = r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
 MANIFESTS = {
@@ -159,6 +160,9 @@ class Publisher:
         self.version, self.tag, self.sha = version, "v" + version, sha
         self.directory, self.env = directory, env
         self.directory.mkdir(parents=True, exist_ok=True)
+        # Receipts from the portable-only releases must remain resumable.
+        self.companion_assets = (COMPANION, SETUP) if version_tuple(version) > (1, 48, 2) else (COMPANION,)
+        self.downloads = (ADDON, *self.companion_assets)
 
     def gh(self, *args):
         return command("gh", *args, env=self.env).stdout.strip()
@@ -212,19 +216,20 @@ class Publisher:
         proof = self.directory / "tested.json"
         saved = json.loads(proof.read_text(encoding="utf8")) if proof.exists() else None
         if saved:
-            if saved["commit"] != self.sha or set(saved["hashes"]) != {ADDON, COMPANION, SUMS}:
+            if saved["commit"] != self.sha or set(saved["hashes"]) != {*self.downloads, SUMS}:
                 raise ReleaseError("The saved test receipt belongs to a different release.")
             if all((self.directory / n).is_file() and digest(self.directory / n) == sha
                    for n, sha in saved["hashes"].items()):
                 return saved["hashes"]
         run = saved["run"] if saved else self.checked_run()
-        for artifact, name in (("addon", ADDON), ("companion", COMPANION)):
+        for artifact, names in (("addon", (ADDON,)), ("companion", self.companion_assets)):
             with TemporaryDirectory(dir=self.directory) as temp:
                 self.gh("run", "download", run, "--name", artifact, "--dir", temp)
-                if not (Path(temp) / name).is_file():
-                    raise ReleaseError(f"The tested workflow artifact is missing {name}.")
-                (Path(temp) / name).replace(self.directory / name)
-        hashes = {name: digest(self.directory / name) for name in (ADDON, COMPANION)}
+                for name in names:
+                    if not (Path(temp) / name).is_file():
+                        raise ReleaseError(f"The tested workflow artifact is missing {name}.")
+                    (Path(temp) / name).replace(self.directory / name)
+        hashes = {name: digest(self.directory / name) for name in self.downloads}
         (self.directory / SUMS).write_text("".join(f"{sha}  {name}\n" for name, sha in hashes.items()),
                                            encoding="utf8", newline="\n")
         hashes[SUMS] = digest(self.directory / SUMS)
@@ -273,7 +278,7 @@ class Publisher:
         if release is None or release["isDraft"]:
             release = self.publish_github(release, publisher_id)
         hashes = asset_hashes(release)
-        if not all(re.fullmatch(r"sha256:[0-9a-f]{64}", hashes.get(n) or "") for n in (ADDON, COMPANION, SUMS)):
+        if not all(re.fullmatch(r"sha256:[0-9a-f]{64}", hashes.get(n) or "") for n in (*self.downloads, SUMS)):
             raise ReleaseError("GitHub release is missing the verified downloads or checksums.")
         if ownership in release["body"]:
             proof = self.directory / "tested.json"
