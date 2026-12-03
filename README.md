@@ -34,7 +34,14 @@ The `addon/` directory contains the Lua add-on, its artwork and tests. `companio
 
 ### How an update reaches players
 
-1. Edit the source in this Git checkout. Commit and push the changes to GitHub. GitHub Actions tests the add-on and builds and checks the Windows app on each push. Layouts saved in WoW stay on the player's computer.
-2. For a release, update the versions in the add-on manifest and companion project. Build `TartarusDeck.zip` with `python addon/tools/package.py --output dist/TartarusDeck.zip` and the Windows download with `./companion/package.ps1 -OutputDirectory dist` in PowerShell 7 on Windows.
-3. After the checks pass, tag the tested commit and publish a GitHub release with both ZIPs and their SHA-256 checksums. Keep the two download filenames the same so the links above always reach the latest release.
-4. Submit the tested add-on ZIP to the [CurseForge author dashboard](https://authors.curseforge.com/#/projects/1848425/files) with its game version and release notes. CurseForge distributes approved releases. The Windows companion has its own GitHub download.
+From the repository root, with the changes you want to ship committed on `main`, run one command with your chosen version. For example:
+
+```sh
+python tools/release.py 1.48.3
+```
+
+The command updates both version numbers, pushes the commit and tag, and waits for GitHub to test the add-on and the compiled Windows companion. It publishes those exact ZIPs and their checksums to GitHub, then submits the same add-on ZIP to CurseForge. The two download links above follow the latest release. CurseForge handles moderation and availability in its app.
+
+**Maintainer setup.** Use Python 3.11+, Git and GitHub CLI with write access to this repository. Set `CURSEFORGE_API_TOKEN` on the publishing computer or keep `CurseForgeAPI` in the ignored repository-root `.env` file. The release runs on GitHub-hosted Linux and Windows runners. Your WoW installation and saved layouts stay local.
+
+**If interrupted**, repeat the command with the **same version** from the same checkout. It reuses the tag, checks existing GitHub files and remembers an accepted CurseForge upload. If the upload response was lost, check the file in the author dashboard and use `--curseforge-file-id FILE_ID` to reconcile it. A file still in moderation may need to become visible before it can be verified. For a failing test, fix the source and choose a new version for the corrected commit. [CurseForge author files](https://authors.curseforge.com/#/projects/1848425/files)
