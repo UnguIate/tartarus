@@ -109,12 +109,14 @@ class CurseForge:
         if self.read_key:
             request = Request(f"https://api.curseforge.com/v1/mods/{PROJECT}/files/{file_id}",
                               headers={"x-api-key": self.read_key})
+            project_field = "modId"
         else:
             request = Request(f"https://www.curseforge.com/api/v1/mods/{PROJECT}/files/{file_id}",
                               headers={"Accept": "application/json"})
+            project_field = "projectId"
         result = http_json(request)
         info = result.get("data") if isinstance(result, dict) else None
-        if not isinstance(info, dict) or info.get("id") != file_id or info.get("modId") != PROJECT:
+        if not isinstance(info, dict) or info.get("id") != file_id or info.get(project_field) != PROJECT:
             raise ReleaseError("CurseForge could not verify the file on this project. Check the file ID, "
                                "allow time for moderation, or supply CURSEFORGE_READ_API_KEY for the Core API.")
         if info.get("gameId", 1) != 1 or info.get("fileLength") != len(blob):

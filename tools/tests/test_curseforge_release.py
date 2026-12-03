@@ -181,7 +181,7 @@ class ProviderTests(unittest.TestCase):
         data = b"release"
         file = {"modId": release.PROJECT, "gameId": 1, "fileLength": len(data), "id": 9985475,
                 "fileName": "TartarusDeck.zip", "hashes": [{"algo": 1, "value": hashlib.sha1(data).hexdigest()}]}
-        for alteration, payload, message in [({"modId": 22}, data, "this project"), ({"id": 4}, data, "this project"),
+        for alteration, payload, message in [({"modId": 22, "projectId": release.PROJECT}, data, "this project"), ({"id": 4}, data, "this project"),
                 ({"hashes": [{"algo": 1, "value": "BAD"}]}, data, "SHA-1"), ({}, b"garbage", "bytes"),
                 ({"fileLength": 0}, data, "length"), ({}, data, None)]:
             with self.subTest(alteration=alteration, message=message):
@@ -201,6 +201,29 @@ class ProviderTests(unittest.TestCase):
                     self.assertTrue(req.full_url.startswith("https://api.curseforge.com/"))
                     self.assertEqual(req.get_header("X-api-key"), "studio-secret")
                     self.assertNotIn("author-secret", repr(req.header_items()))
+
+    def test_anonymous_storefront_reconciles_project_and_file(self):
+        blob = b"zip fixture"
+        file = {"id": 9987818, "projectId": release.PROJECT, "status": 4, "fileLength": len(blob),
+                "fileName": "TartarusDeck-1.48.2.zip", "displayName": "Tartarus Deck 1.48.2",
+                "gameVersions": ["1.60.1"], "releaseType": 1, "isCompatibleWithClient": True}
+        client = release.CurseForge("author-secret")
+        for change in ({}, {"projectId": 123, "modId": release.PROJECT}, {"id": 123}):
+            with self.subTest(change=change), \
+                    patch.object(release, "http_json", return_value={"data": file | change}) as metadata, \
+                    patch.object(release, "build_opener") as opener:
+                if change:
+                    with self.assertRaisesRegex(release.ReleaseError, "this project"):
+                        client.verify_file(9987818, blob)
+                    opener.assert_not_called()
+                else:
+                    opener.return_value.open.return_value = io.BytesIO(blob)
+                    client.verify_file(9987818, blob)
+                    opener.return_value.open.assert_called_once_with(
+                        "https://mediafilez.forgecdn.net/files/9987/818/TartarusDeck-1.48.2.zip", timeout=45)
+                req = metadata.call_args.args[0]
+                self.assertEqual(req.full_url, f"https://www.curseforge.com/api/v1/mods/{release.PROJECT}/files/9987818")
+                self.assertEqual(dict(req.header_items()), {"Accept": "application/json"})
 
     def test_storefront_missing_pending_file_fails_closed(self):
         with patch.object(release, "http_json", return_value={"data": None}) as send:
