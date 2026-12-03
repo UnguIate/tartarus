@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+**/bin/
+**/obj/
+__pycache__/
+*.py[cod]
+.vs/
+.vscode/
+*.user
+*.log
+*.zip
+*.exe
+*.dll
+/dist/

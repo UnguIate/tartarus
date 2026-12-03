@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: Tartarus Deck profile link · A
+## Notes: Managed by Tartarus Deck to send profile selections to its Windows companion.
+## Group: TartarusDeck
+## DefaultState: disabled
+## LoadOnDemand: 1

@@ -1,0 +1,48 @@
+## Interface: 16001
+## Title: Tartarus Deck
+## IconTexture: Interface\AddOns\TartarusDeck\MinimapIcon
+## Notes: Build action panels around your keypad, switch binding profiles, and track abilities across modifier layers.
+## Version: 1.48.0
+## X-Tartarus-Stick: 1
+## SavedVariables: TartarusDeckDB, TartarusDeckForwardRequest, TartarusDeckProfileRequest
+## SavedVariablesPerCharacter: TartarusDeckCharacter
+
+Layout.lua
+SpecBindings.lua
+Zones.lua
+MenuActions.lua
+Bindings.lua
+FingerGuides.lua
+ButtonLayout.lua
+Typography.lua
+Bars.lua
+Borders.lua
+ActiveZone.lua
+Clusters.lua
+EditMode.lua
+FocusLayout.lua
+MouseGroups.lua
+MouseStrips.lua
+Equipment.lua
+NativeBars.lua
+MouseBindings.lua
+EquipmentSetup.lua
+ReminderGroups.lua
+Dynamic.lua
+Locator.lua
+Minimap.lua
+StickAngle.lua
+StickCompass.lua
+PadCalibration.lua
+StickAnglePanel.lua
+SnapFlex.lua
+ZoneActionEditor.lua
+PanelPreview.lua
+PanelEditor.lua
+AppearanceGallery.lua
+MouseGroupEditor.lua
+SavedHUD.lua
+SavedLayouts.lua
+LayoutLibrary.lua
+Editor.lua
+Core.lua

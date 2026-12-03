@@ -1,0 +1,63 @@
+# Tartarus Deck for WoW Forever
+
+Tartarus Deck maps your WoW action bars to the physical layout of your Razer Tartarus V2 Pro. Choose a compact 5 × 3 grid, the full 27 keys, or just the rows and columns you use. Keep each modifier visible in its own zone, or use one Focus panel that changes while you hold Shift, Ctrl or Alt.
+
+## Install and choose a preset
+
+1. Download the add-on ZIP from the [releases page](https://github.com/UnguIate/tartarus/releases/latest). Choose the **TartarusDeck** ZIP under **Assets**.
+2. With WoW closed, extract its four folders directly into `World of Warcraft/_forever_/Interface/AddOns/`. Check that `TartarusDeck/TartarusDeck.toc` sits one directory below `AddOns`.
+3. Start **WoW Forever**, open **AddOns** at character selection and enable **Tartarus Deck**. Leave the three **profile link** entries under Deck's control.
+4. Log in and type **`/tartarus panels`**. New characters start with **Off** selected. Choose **Analog preset** for thumbstick steering, **ESDF preset** for E/S/D/F movement, or **WASD preset** for W/A/S/D movement.
+
+The supported game version is **WoW Forever 1.60.1**, interface **16001**. You can use layouts, keybindings and the compass with inputs WoW already receives. The Windows companion adds analogue angle correction.
+
+![Where to select a binding preset and begin setup](../docs/images/first-run.png)
+
+## Build a layout
+
+- **Panels → Native zones** starts with Native, Shift, Ctrl and Alt. Choose **Key columns…** to crop the physical keypad while keeping keys in their original rows. On the full grid, **Thumb keys** can fill the gaps at the bottom with the three thumb buttons.
+- **Panels → Focus** shows one keypad. Choose the modifiers that change its layer. Pin an ability as a **cooldown reminder** to keep it visible while its layer is hidden.
+- Drag a spell, item or macro onto a WoW action slot. To change what the physical key sends, open **Keybindings**, select the key, then **Learn input** or **Choose binding**. A mint mark in the zone preview identifies a main-bar action that follows stance or form changes. **Advanced sources…** edits these and pet-bar assignments.
+- **Arrange panels** lets you move and resize. A mouse or reminder group has one outline and one resize handle. **Shift-drag** a member to pull it out, or drop a mouse button onto another group to join or reorder it.
+- **Appearance** controls panel borders, modifier highlights, key labels and titles. **Finger guides** colours the individual button rims.
+
+![Four keypad zones arranged in a row](../docs/images/native-zones.png)
+
+## Save a compact and a full keypad
+
+1. Arrange the compact layout. Open **Layouts**, enter a name such as **Analog 5×3**, tick **Include WoW HUD**, then choose **Save new layout**.
+2. Select it and choose **Duplicate… → Duplicate and load**. Name the copy **Full keypad**.
+3. Choose **Full keypad** on the copy’s zones. Open **Arrange WoW HUD**, press Enter to enter Edit Mode, and move the frames and floating chat windows. Save and close Edit Mode.
+4. Return to **Layouts** and choose **Update from current setup**. Select either saved layout and choose **Load layout** to switch back.
+
+WoW HUD snapshots store Blizzard Edit Mode systems and floating chat positions. **Include Deck bindings** saves keypad assignments. WoW retains the actual spells, items and macros on its character action bars. Save and load layouts outside combat.
+
+## Compass and thumb controls
+
+Open **Compass → Styles & display**, choose a face or standalone pointer, and enable **Markers**. **Stick strength** controls how a standalone pointer travels or grows. Choose **Thin ring**, **4 cardinal marks** or **8 compass marks** for guides. On a compass face you can turn off **Centre lines**. **Show labels**, **Show at rest** and **Move / resize circle** control its appearance in play.
+
+![Compass faces and standalone pointers](../docs/images/compass-styles.png)
+
+For digital directions, choose **Keybindings → Keypad → D-pad → 4-way** or **8-way**. Assign distinct Synapse keystrokes to any diagonals you want to bind individually. **D-pad calibration** learns those keys. Enable **D-pad modifiers** to give a direction different actions on different layers. Thumb buttons can open WoW menus through **Menu action**.
+
+### Pair the optional Windows companion
+
+Follow the [Windows companion instructions](../companion/README.md) to install the driver and app. The public companion corrects the angle of a **True Analog** stick. Deck can still display directions from movement keys in a digital setup. Synapse profile switching and four-way angle correction require the separate legacy bridge.
+
+1. Select **Analog preset** and enable gamepad input in WoW. Begin with the companion’s corrected output **off** and other Xbox 360 controllers disconnected.
+2. In **Compass → Stick calibration**, click **Pair companion**. In Windows, turn corrected output on within 60 seconds.
+3. Return to WoW and click **Confirm companion**. Check the controller input and helper output plots while moving the stick. **Set my forward** in the Windows companion adjusts the angle.
+4. Repeat pairing after a UI reload, logout or controller disconnect. To stop, choose **Unpair companion** and turn off Windows output. The equivalent chat commands are **`/tartarus pair`** for each pairing step and **`/tartarus unpair`** to finish.
+
+## Build and test
+
+From this directory, `python tools/package.py` builds **TartarusDeck.zip** and checks every archive member against the source. The optional `--output PATH` argument sets the destination.
+
+The test runner requires Python 3.10+ and Pillow. Install Lupa for its Lua 5.1 runtime, or pass an executable with `--lua lua5.1`.
+
+```sh
+python -m pip install Pillow lupa
+python tools/test.py
+```
+
+To exercise a specific release ZIP, pass `--archive path/to/TartarusDeck.zip`. The runner extracts the ZIP, runs independent Lua suites against the packaged files and checks the compass and border artwork. The game APIs are simulated. Hardware testing uses a compatible keypad and the Forever client.

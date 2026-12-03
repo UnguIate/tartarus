@@ -1,0 +1,16 @@
+<Bindings>
+    <Binding name="TARTARUSDECK_OPEN" header="TARTARUSDECK" category="ADDONS">TartarusDeck_Command("open")</Binding>
+    <Binding name="TARTARUSDECK_SWAP" category="ADDONS">TartarusDeck_Command("swap")</Binding>
+    <Binding name="TARTARUSDECK_WOW" category="ADDONS">TartarusDeck_Command("wow")</Binding>
+    <Binding name="TARTARUSDECK_SWEETIE" category="ADDONS">TartarusDeck_Command("sweetie")</Binding>
+    <Binding name="TARTARUSDECK_DPAD" category="ADDONS">TartarusDeck_Command("dpad")</Binding>
+    <Binding name="TARTARUSDECK_OFF" category="ADDONS">TartarusDeck_Command("off")</Binding>
+    <Binding name="TARTARUSDECK_MENU_SETTINGS" category="ADDONS" hidden="true">TartarusDeck_OpenGamePanel("SETTINGS")</Binding>
+    <Binding name="TARTARUSDECK_MENU_KEYBINDINGS" category="ADDONS" hidden="true">TartarusDeck_OpenGamePanel("KEYBINDINGS")</Binding>
+    <Binding name="TARTARUSDECK_MENU_MACROS" category="ADDONS" hidden="true">TartarusDeck_OpenGamePanel("MACROS")</Binding>
+    <Binding name="TARTARUSDECK_MENU_ADDONS" category="ADDONS" hidden="true">TartarusDeck_OpenGamePanel("ADDONS")</Binding>
+    <Binding name="TARTARUSDECK_MENU_SUPPORT" category="ADDONS" hidden="true">TartarusDeck_OpenGamePanel("SUPPORT")</Binding>
+    <Binding name="TARTARUSDECK_MENU_WHATSNEW" category="ADDONS" hidden="true">TartarusDeck_OpenGamePanel("WHATSNEW")</Binding>
+    <Binding name="TARTARUSDECK_MENU_EDITMODE" category="ADDONS" hidden="true">TartarusDeck_OpenGamePanel("EDITMODE")</Binding>
+    <Binding name="TARTARUSDECK_FOURWAY" category="ADDONS" hidden="true">return</Binding>
+</Bindings>

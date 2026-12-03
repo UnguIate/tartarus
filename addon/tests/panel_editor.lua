@@ -1,0 +1,63 @@
+local scene=assert(loadfile("tests/fixtures/ui.lua"))()
+local T=scene:Load()
+T.Say=function(msg) error(msg) end
+T.Refresh()
+T.OpenPanels()
+local e=assert(TartarusDeckEditor)
+assert(e.pages.Panels:IsVisible() and #T.Zones()==4)
+scene:Click("+ Add zone")
+assert(#T.Zones()==5 and T.Zones()[5].bar==4)
+scene:Click("Duplicate")
+local extra=T.Zones()[6].id
+local panel=assert(_G["TartarusDeckNative"..extra])
+assert(panel:IsVisible() and panel.stock.mirrors[1].direct=="MULTIACTIONBAR3BUTTON1")
+assert(panel.stock.mirrors[1].attrs["*type1"]=="action")
+scene:Click("Native",e.panelEditor.details)
+scene:Click("Full keypad")
+local cols,rows,cells=T.ZoneGrid(T.Zones()[6],T.db.wow)
+assert(cols==6 and rows==5 and cells[28]==27)
+local aButton=scene:Button("A",e.panelEditor.details)
+aButton.scripts.OnClick(aButton)
+assert(e.panelEditor.inspector:IsVisible())
+scene:Click("Choose keypad key…",e.panelEditor.inspector)
+assert(e.panelEditor.picker:IsVisible())
+scene:Click("Clear cell",e.panelEditor.picker)
+assert(not e.panelEditor.picker:IsVisible())
+assert(not select(3,T.ZoneGrid(T.Zones()[6],T.db.wow))[14])
+scene:Click("Undo"); assert(select(3,T.ZoneGrid(T.Zones()[6],T.db.wow))[14]==14)
+scene:Click("Remove"); assert(not panel:IsVisible() and #T.Zones()==5)
+scene:Click("Restore starter zones"); assert(#T.Zones()==4); scene:Click("Undo")
+for i=#T.Zones(),1,-1 do scene:Click("Remove") end
+assert(#T.Zones()==0 and not TartarusDeckNativeBase:IsVisible())
+assert(ActionButton1.parent.attrs["rule-visibility"]:find("vehicleui"))
+scene:Click("Mouse · On")
+assert(not TartarusDeckNativeMouse:IsVisible() and MainActionBar.ActionBarPageNumber.parent.attrs["rule-visibility"]:find("hide"))
+scene:Click("Unplaced slots · Off"); assert(TartarusDeckNativeOther:IsVisible())
+scene:Click("Restore starter zones")
+scene:Click("Focus"); scene:Click("Full keypad")
+assert(T.char.dynamic.mode=="single" and TartarusDeckNativeDynamic:GetWidth()==6*T.buttonSize)
+assert(not e.panelEditor.families.compact and not e.panelEditor.more)
+scene:Click("Shift"); assert(not T.DynamicLayers().Shift)
+scene:Click("Shift"); assert(T.DynamicLayers().Shift)
+scene:Click("Native zones"); scene:Click("Appearance")
+assert(e.pages.Appearance:IsVisible())
+scene:Click("Keybindings"); assert(e.diagram:IsVisible())
+scene:Click("Finger guides"); assert(e.guideTitle:IsVisible())
+T.ReleaseNative()
+assert(ActionButton1.parent==MainActionBar and MainActionBar:GetAlpha()==1 and MainActionBar:IsMouseClickEnabled())
+-- First-run entry points and the legacy account's implicit companion preference.
+local category
+Settings={RegisterCanvasLayoutCategory=function(frame,name) return {frame=frame,name=name} end,
+    RegisterAddOnCategory=function(c) category=c end}
+T.Say=function() end
+TartarusDeckDB,TartarusDeckCharacter=nil,nil
+scene:Login()
+assert(T.char.active=="off" and T.db.followSynapse==false and category.name=="Tartarus Deck")
+T.OpenPanels()
+assert(not e.panelEditor.families.native:IsVisible() and not e.panelEditor.visible:IsVisible())
+assert(e.profiles.wow:IsVisible() and e.profiles.sweetie:IsVisible() and e.profiles.dpad:IsVisible())
+TartarusDeckDB={wow={move="Stick"}}
+TartarusDeckCharacter={active="wow",layout="native",editorTab="Keybindings",clusterLayout={NativeBase={x=10,y=34,scale=1.2}}}
+scene:Login()
+assert(T.char.active=="wow" and T.db.followSynapse~=false and T.char.editorTab=="Keybindings" and T.char.clusterLayout.NativeBase.x==10)
+print("Editor clicks, native ownership and mirrors, cell picker, parked main buttons, empty zones, both layouts and stock restoration passed.")

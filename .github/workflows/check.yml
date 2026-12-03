@@ -1,0 +1,40 @@
+name: Check release packages
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  addon:
+    name: Package and test WoW add-on
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install Lua 5.1 and Pillow
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends lua5.1 python3-pil
+      - name: Run Lua suites and artwork checks on the packaged add-on
+        run: /usr/bin/python3 addon/tools/test.py --lua lua5.1
+
+  companion:
+    name: Build and test Windows companion
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish the x64 download and run its offline diagnostics
+        shell: pwsh
+        run: ./companion/package.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'companion-release')
