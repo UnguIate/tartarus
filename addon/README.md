@@ -4,10 +4,11 @@ Tartarus Deck maps your WoW action bars to the physical layout of your Razer Tar
 
 ## Install and choose a preset
 
-1. Download the add-on ZIP from the [releases page](https://github.com/UnguIate/tartarus/releases/latest). Choose the **TartarusDeck** ZIP under **Assets**.
-2. With WoW closed, extract its four folders directly into `World of Warcraft/_forever_/Interface/AddOns/`. Check that `TartarusDeck/TartarusDeck.toc` sits one directory below `AddOns`.
-3. Start **WoW Forever**, open **AddOns** at character selection and enable **Tartarus Deck**. Leave the three **profile link** entries under Deck's control.
-4. Log in and type **`/tartarus panels`**. New characters start with **Off** selected. Choose **Analog preset** for thumbstick steering, **ESDF preset** for E/S/D/F movement, or **WASD preset** for W/A/S/D movement.
+**With CurseForge.** Open **World of Warcraft** in the app and select the **Forever** instance beside **Run Game**. In **Browse**, search **Tartarus Deck** and choose **Install**. For an existing installation, use **My Addons** and choose **Update** beside Tartarus Deck when offered. If Forever is missing from the dropdown, restart the CurseForge app. [CurseForge files](https://www.curseforge.com/wow/addons/tartarus-deck/files) · [CurseForge support](https://support.curseforge.com/support/solutions/articles/9000196615)
+
+**With the GitHub ZIP.** Close WoW, then extract `TartarusDeck`, `TartarusDeckLinkA`, `TartarusDeckLinkB` and `TartarusDeckLinkPulse` directly into `World of Warcraft/_forever_/Interface/AddOns/`. To update, replace the matching files. Check that `AddOns/TartarusDeck/TartarusDeck.toc` exists. Your saved layouts and bindings live outside these four folders. [Download TartarusDeck.zip](https://github.com/UnguIate/tartarus/releases/latest/download/TartarusDeck.zip)
+
+Start **WoW Forever**. At character selection, open **AddOns** and enable **Tartarus Deck**. Leave the three **profile link** entries under Deck's control. On first login, type **`/tartarus panels`** and choose **Analog preset** for thumbstick steering, **ESDF preset** for E/S/D/F movement, or **WASD preset** for W/A/S/D movement.
 
 The supported game version is **WoW Forever 1.60.1**, interface **16001**. You can use layouts, keybindings and the compass with inputs WoW already receives. The Windows companion adds analogue angle correction.
 

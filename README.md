@@ -2,15 +2,17 @@
 
 Put your World of Warcraft action bars in the shape of your keypad. Show your Native, Shift, Ctrl and Alt keys side by side, or use one Focus panel that changes as you hold each modifier.
 
-**[Download the WoW add-on](https://github.com/UnguIate/tartarus/releases/latest/download/TartarusDeck.zip)** · **[Download the Windows x64 companion installer](https://github.com/UnguIate/tartarus/releases/latest/download/TartarusDeckCompanion-Setup-Windows-x64.exe)** · [CurseForge](https://www.curseforge.com/wow/addons/tartarus-deck)
+**[Tartarus Deck on CurseForge](https://www.curseforge.com/wow/addons/tartarus-deck)** · [Manual add-on ZIP](https://github.com/UnguIate/tartarus/releases/latest/download/TartarusDeck.zip) · [Windows x64 companion installer](https://github.com/UnguIate/tartarus/releases/latest/download/TartarusDeckCompanion-Setup-Windows-x64.exe)
 
 ![Four evenly spaced keypad zones and the Native zone editor](docs/images/native-zones.png)
 
-## Install the add-on
+## Install or update the add-on
 
-1. Extract the four folders from the add-on ZIP into your game's `_forever_/Interface/AddOns/` folder. For CurseForge downloads, see the [project files](https://www.curseforge.com/wow/addons/tartarus-deck/files).
-2. Open WoW and type `/tartarus panels`. The first run starts **Off**. Select **Analog** if you steer with the thumbstick, or **ESDF** or **WASD** if you move using those keys.
-3. Under **Panels**, choose **Native zones** for several panels or **Focus** for one switching panel. Start with **5 × 3** or **Full keypad**, then use **Arrange panels** to place them. Open **Layouts** to save your setup.
+In the **CurseForge app**, open **World of Warcraft** and select **Forever** in the game instance dropdown beside **Run Game**. Open **Browse**, search **Tartarus Deck**, and choose **Install**. If you already have the add-on, open **My Addons** and choose **Update** beside Tartarus Deck when a newer release appears. [CurseForge files](https://www.curseforge.com/wow/addons/tartarus-deck/files)
+
+If the app still shows an older version, you can install or update from GitHub. Close WoW and extract the four folders in `TartarusDeck.zip` directly into `World of Warcraft/_forever_/Interface/AddOns/`, replacing matching files. Your saved layouts are in `WTF`, outside the installation folder. [Download the latest add-on ZIP](https://github.com/UnguIate/tartarus/releases/latest/download/TartarusDeck.zip)
+
+On your first login, type `/tartarus panels`. Choose **Analog** if you steer with the thumbstick, or **ESDF** or **WASD** if you move using those keys. Under **Panels**, choose **Native zones** for several panels or **Focus** for one switching panel. Use **Arrange panels** to position them and **Layouts** to save your setup.
 
 Supports **WoW Forever 1.60.1**. [Illustrated add-on guide](addon/README.md) · [Native zones, Focus and compass diagrams](docs/curseforge/README.md)
 

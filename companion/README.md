@@ -12,6 +12,8 @@ Use this optional app with a Tartarus V2 Pro in analogue stick mode. It measures
 2. Setup installs the companion for your Windows account and skips the driver if a suitable version is already installed. When a driver install is needed, approve the Windows administrator prompt for the bundled, publisher-signed ViGEmBus 1.22.0 installer. The driver is shared across Windows accounts. Restart if prompted.
 3. Open **Tartarus Deck Companion** from Start. Steering starts disconnected.
 
+**Updating the companion.** CurseForge manages the WoW add-on. To update the Windows app, right-click the gold keypad in the Windows notification area, choose **Exit companion**, then run the latest companion installer. Setup reuses an existing compatible steering driver. Your saved forward angle is kept in your Windows profile. [Latest Windows installer](https://github.com/UnguIate/tartarus/releases/latest/download/TartarusDeckCompanion-Setup-Windows-x64.exe)
+
 For a **portable setup**, choose **Extract All** on the ZIP and run **TartarusDeckCompanion.exe**. Both downloads include the .NET runtime. For steering with the portable copy, install the official driver separately if needed. Version 1.22.0 is the publisher’s final release. [Official driver](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0) · [Upstream support status](https://docs.nefarius.at/projects/ViGEm/End-of-Life/)
 
 To uninstall, exit the companion from its tray menu, then remove **Tartarus Deck Companion** in Windows Settings under **Apps**. The shared ViGEmBus driver stays available to other controller software.
