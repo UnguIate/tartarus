@@ -2,7 +2,7 @@
 ## Title: Tartarus Deck
 ## IconTexture: Interface\AddOns\TartarusDeck\MinimapIcon
 ## Notes: Build action panels around your keypad, switch binding profiles, and track abilities across modifier layers.
-## Version: 1.48.3
+## Version: 1.48.4
 ## X-Tartarus-Stick: 1
 ## SavedVariables: TartarusDeckDB, TartarusDeckForwardRequest, TartarusDeckProfileRequest
 ## SavedVariablesPerCharacter: TartarusDeckCharacter
