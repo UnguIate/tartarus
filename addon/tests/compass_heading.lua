@@ -39,6 +39,19 @@ maps[raw]={stickCount=2,sticks={{x=-.2,y=-.1,len=.23},{x=.55,y=.24,len=.6}}}
 points(.55,.24,"Physical")
 maps[raw].sticks[2].len=0; tick()
 assert(not f.out.dot:IsShown() and f.restDot:IsVisible())
+-- A single nonzero Movement step must wake even a hidden compass. WoW can
+-- also return cached coordinates with len=0 when its mapped stick is neutral.
+T.char.circleAtRest=nil;tick();assert(not f:IsVisible())
+local movement=maps[raw].sticks[2]
+local step=1/32767
+movement.x,movement.y,movement.len=0,-step,step
+points(0,-step,"Physical");assert(not f.restDot:IsShown())
+movement.x,movement.y,movement.len=.12,0,.12
+points(.12,0,"Physical")
+movement.x,movement.y,movement.len=-step,0,step
+points(-step,0,"Physical")
+movement.len=0;tick();assert(not f:IsVisible())
+T.char.circleAtRest=true;tick();assert(f.restDot:IsVisible() and not f.out.dot:IsVisible())
 S.Choose(true)
 devices[out].productID=11; S.Scan();points(.4,.8,"Corrected")
 devices[raw].rawAxes={0,0};devices[out].rawAxes={0,0}
@@ -54,15 +67,24 @@ selected=24;maps[24]={sticks={{},{x=1,y=0,len=1}}}
 points(1,0,"Controller")
 maps[24]=nil;tick();assert(not f.out.dot:IsVisible() and f.out.name=="Unavailable" and not f.restDot:IsVisible())
 local gallery=S.CreateCirclePreview(UIParent,100)
+gallery:Refresh("chevron",step,0)
+assert(gallery.out.dot:IsVisible() and not gallery.restDot:IsShown())
 local function rgb(mark)
     return table.concat(mark.ink,",")
 end
 assert(S.CircleColour()=="fixed" and S.SetCircleColour("quadrant") and not S.SetCircleColour("x"))
-local colors={}
-for _,d in ipairs({{0,1},{1,0},{0,-1},{-1,0}}) do
-    gallery:Refresh("wayfinder",d[1],d[2])
-    local c=rgb(gallery.out);assert(not colors[c]); colors[c]=true
+local function directionColour(x,y)
+    gallery:Refresh("wayfinder",x,y)
     assert(not gallery.raw.dot:IsShown() and not gallery.plate:IsShown())
+    return rgb(gallery.out)
+end
+local forward,side,back=directionColour(0,1),directionColour(1,0),directionColour(0,-1)
+assert(forward~=side and back~=side and forward~=back)
+for _,sign in ipairs({-1,1}) do
+    assert(directionColour(sign,0)==side)
+    assert(directionColour(sign*.8,.6)==side and directionColour(sign*.8,-.6)==side)
+    assert(directionColour(sign*.6,.8)==forward and directionColour(sign*.6,-.8)==back)
+    assert(directionColour(sign*.5,.5)==forward and directionColour(sign*.5,-.5)==back)
 end
 gallery:Refresh("clean",0,1);local blue=rgb(gallery.raw)
 gallery:Refresh("clean",1,0);assert(rgb(gallery.raw)==blue)

@@ -228,6 +228,94 @@ local function colourMenu(e,role,b)
     end)
 end
 
+local function drawBorderSample(sample,role,style,w,h)
+    local width,gap=T.GetBorderWidth(role),T.GetActiveZoneBorderGap()
+    local unit=PixelUtil.GetPixelToUIUnitFactor()/sample:GetEffectiveScale()
+    local margin=math.max(0,T.BorderOutset(width,gap,style)*unit)
+    sample:SetSize(math.max(16,w-2*margin),math.max(10,h-2*margin))
+    local finish=role=="resting" and "Resting" or T.GetActiveZoneColour()
+    T.DrawClusterBorder(sample,finish=="Layer colour" and "Gold" or finish,width,gap,style)
+end
+
+local function previewArtwork(e,style)
+    e.previewArtwork=style
+    e.artworkHeading:SetText(style and ("Preview · "..style) or "Browse artwork")
+    for _,role in ipairs(roles) do
+        local sample=e.borderRows[role].sample
+        if sample:IsShown() then
+            drawBorderSample(sample,role,style or displayedStyle(e.artworkTarget,role),146,43)
+        end
+    end
+end
+
+local function refreshArtworkTiles(e)
+    local role=e.galleryRole
+    local selected=displayedStyle(e.artworkTarget,role)
+    local count=#e.borderTiles
+    local pages=math.ceil(#T.borderStyles/count)
+    e.artworkPage=math.max(1,math.min(e.artworkPage,pages))
+    e.artworkPageLabel:SetText(e.artworkPage.." / "..pages)
+    T.Mark(e.artworkPrev,false,e.artworkPage>1)
+    T.Mark(e.artworkNext,false,e.artworkPage<pages)
+    for state,b in pairs(e.galleryRoles) do
+        T.Mark(b,state==role,e.borderRows[state].sample:IsShown())
+    end
+    for i,b in ipairs(e.borderTiles) do
+        local style=T.borderStyles[(e.artworkPage-1)*count+i]
+        b.style=style
+        b:SetShown(style~=nil)
+        if style then
+            b.label:SetText(style)
+            T.Mark(b,style==selected)
+            drawBorderSample(b.sample,role,style,89,32)
+        end
+    end
+    previewArtwork(e,e.previewArtwork)
+end
+
+local function artworkBrowser(e,art)
+    e.galleryRole,e.artworkPage="resting",1
+    e.artworkHeading=T.Text(art,"GameFontNormal","Browse artwork",16,167)
+    T.Text(art,"GameFontNormal","Apply to",240,167)
+    e.galleryRoles={}
+    for i,role in ipairs(roles) do
+        local state=role
+        e.galleryRoles[state]=T.Control(art,roleName[state],295+(i-1)*80,159,74,26,function()
+            e.galleryRole,e.previewArtwork=state,nil
+            refreshArtworkTiles(e)
+        end)
+    end
+    local function turn(step)
+        e.artworkPage,e.previewArtwork=e.artworkPage+step,nil
+        refreshArtworkTiles(e)
+    end
+    e.artworkPrev=T.Control(art,"‹",533,159,29,26,function() turn(-1) end)
+    e.artworkPageLabel=T.Text(art,"GameFontHighlightSmall","",572,167)
+    e.artworkNext=T.Control(art,"›",615,159,29,26,function() turn(1) end)
+    e.borderTiles={}
+    for i=1,6 do
+        local tile=T.Control(art,"",16+(i-1)*106,192,99,62,function(b)
+            local target,role=e.artworkTarget,e.galleryRole
+            if not b.style or InCombatLockdown() or not e.borderRows[role].sample:IsShown() then return end
+            if target and (T.UsesSharedBorderStyles() or not target.current()) then return end
+            T.ChooseBorderArtwork(target and target.key,role,b.style)
+        end)
+        tile.label:ClearAllPoints()
+        tile.label:SetPoint("BOTTOMLEFT",tile,"BOTTOMLEFT",2,5)
+        tile.label:SetPoint("BOTTOMRIGHT",tile,"BOTTOMRIGHT",-2,5)
+        tile.sample=CreateFrame("Frame",nil,tile)
+        tile.sample:SetPoint("CENTER",tile,"TOP",0,-23)
+        tile.sample:EnableMouse(false)
+        T.Fill(tile.sample,"BACKGROUND",.065,.098,.12)
+        tile:HookScript("OnEnter",function(b) previewArtwork(e,b.style) end)
+        tile:HookScript("OnLeave",function(b)
+            if e.previewArtwork==b.style then previewArtwork(e,nil) end
+        end)
+        e.borderTiles[i]=tile
+    end
+    art:HookScript("OnHide",function() e.previewArtwork=nil end)
+end
+
 local function borders(e,page,card,menuButton)
     local art=card(page,20,169,661,338)
     local options=card(page,693,169,327,338)
@@ -251,12 +339,12 @@ local function borders(e,page,card,menuButton)
     e.usePanelArtwork.label:SetText("Use panel overrides")
 
     for _,field in ipairs({{"State",16},{"Artwork",87},{"Colour",252},{"Width",402},{"Preview",504}}) do
-        T.Text(art,"GameFontNormal",field[1],field[2],55)
+        T.Text(art,"GameFontNormal",field[1],field[2],47)
     end
     e.borderRows={}
     for i,role in ipairs(roles) do
         local state=role
-        local y=81+(i-1)*64
+        local y=67+(i-1)*49
         local row={}
         row.name=T.Text(art,"GameFontHighlight",roleName[state],16,y+8)
         row.artwork=menuButton(art,"",87,y,157,function(b) artworkMenu(e,state,b) end)
@@ -269,11 +357,11 @@ local function borders(e,page,card,menuButton)
         T.Fill(row.sample,"BACKGROUND",.065,.098,.12)
         e.borderRows[state]=row
     end
-    T.Text(art,"GameFontNormalLarge","Border spacing",16,205)
-    T.Text(art,"GameFontNormal","Distance from buttons",16,240)
-    T.Text(art,"GameFontNormal","Corner size",252,240)
-    e.activeZoneGap=dropdown(art,menuButton,"Distance from buttons",16,260,220,T.activeZoneGaps,T.GetActiveZoneBorderGap,T.SetActiveZoneBorderGap,edge)
-    e.cornerSize=dropdown(art,menuButton,"Corner size",252,260,178,T.fantasyCornerSizes,T.FantasyCornerSize,T.SetFantasyCornerSize)
+    artworkBrowser(e,art)
+    T.Text(art,"GameFontNormal","Button gap",16,275)
+    T.Text(art,"GameFontNormal","Corner size",324,275)
+    e.activeZoneGap=dropdown(art,menuButton,"Distance from buttons",105,266,185,T.activeZoneGaps,T.GetActiveZoneBorderGap,T.SetActiveZoneBorderGap,edge)
+    e.cornerSize=dropdown(art,menuButton,"Corner size",410,266,165,T.fantasyCornerSizes,T.FantasyCornerSize,T.SetFantasyCornerSize)
     e.borderHint=T.Text(art,"GameFontHighlightSmall","",16,305)
     e.borderHint:SetWidth(628); e.borderHint:SetWordWrap(true); e.borderHint:SetMaxLines(2)
 
@@ -327,14 +415,10 @@ local function refreshBorders(e)
         T.Mark(row.artwork,false,editable and available and (not target or not shared))
         T.Mark(row.colour,false,editable and available and not target)
         T.Mark(row.width,false,editable and available and not target)
-        local unit=PixelUtil.GetPixelToUIUnitFactor()/row.sample:GetEffectiveScale()
-        local margin=math.max(0,T.BorderOutset(width,gap,style)*unit)
-        row.sample:SetSize(math.max(16,146-2*margin),math.max(10,52-2*margin))
-        local finish=state=="resting" and "Resting" or T.GetActiveZoneColour()
-        if finish=="Layer colour" then finish="Gold" end
-        T.DrawClusterBorder(row.sample,finish,width,gap,style)
         row.sample:SetShown(available)
     end
+    if restingOnly then e.galleryRole="resting" end
+    refreshArtworkTiles(e)
     e.activeZoneGap.label:SetText(edge(gap)); T.Mark(e.activeZoneGap,false,editable and not target)
     e.cornerSize.label:SetText(T.FantasyCornerSize()); T.Mark(e.cornerSize,false,editable and not target)
     for id,b in pairs(e.borderModes) do T.Mark(b,id==T.GetPanelBorderMode(),editable) end
@@ -342,7 +426,7 @@ local function refreshBorders(e)
     elseif target and shared then e.borderHint:SetText("Turn on Use panel overrides to edit this panel’s artwork.")
     elseif restingOnly then e.borderHint:SetText("This panel uses resting artwork. Colour, width and spacing are set in Panel defaults.")
     elseif target then e.borderHint:SetText("Choose Use panel default in either artwork menu to reset that state.")
-    else e.borderHint:SetText("") end
+    else e.borderHint:SetText("Hover over artwork to preview both states. Click a style to apply it to the selected state.") end
 
     local panels=T.BorderPanelTargets()
     local pageCount=math.max(1,math.ceil(#panels/#e.borderChecks))
@@ -614,7 +698,7 @@ local function updateCircleGallery(e,analogue)
     updateAim(e)
     e.syncSampleClock()
     local mode=T.char.stickCircle or "off"
-    e.pointerLegend:SetText(colour=="quadrant" and "|cff68edbaForward|r · |cffffc25aRight|r · |cffff849cBack|r · |cff81cfffLeft|r"
+    e.pointerLegend:SetText(colour=="quadrant" and "|cff75ffb8Forward|r · |cffffba54Left / Right|r · |cffff7894Back|r"
         or single and "One pointer follows the active direction."
         or mode=="physical" and "Hollow blue · Physical" or mode=="corrected" and "Solid gold · Corrected"
         or "Hollow blue · Physical     Solid gold · Corrected")

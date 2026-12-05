@@ -50,6 +50,13 @@ assert(not dial:IsShown())
 writes=0
 for i=1,120 do tick() end
 local hiddenWrites=writes
+raw.rawAxes={0,-.001};tick()
+assert(dial.raw.dot:IsVisible() and not dial.out.dot:IsVisible())
+T.char.stickCircle="corrected";tick()
+assert(not dial:IsVisible(),"A hidden physical marker must not wake the corrected-only HUD")
+out.rawAxes={.001,0};tick()
+assert(dial.out.dot:IsVisible() and dial.out.ray:IsVisible())
+T.char.stickCircle="both"
 out.rawAxes={.7,-.5};tick();assert(dial:IsShown() and dial.out.nx>0)
 S.SetCircleTheme("needle");selections=0
 for i=1,120 do tick() end

@@ -189,7 +189,7 @@ end
 local rawColour={.50,.85,1}
 local outputColour={1,.79,.42}
 local neutralColour={.85,.90,.94}
-local north,east,south,west={.46,1,.72},{1,.73,.33},{1,.47,.58},{.42,.78,1}
+local forwardColour,sideColour,backColour={.46,1,.72},{1,.73,.33},{1,.47,.58}
 local function ink(mark,x,y,directional)
     local value=mark.physical and rawColour or outputColour
     if mark.face.theme.pointerOnly then
@@ -197,8 +197,8 @@ local function ink(mark,x,y,directional)
         elseif mark.name~="Corrected" then value=neutralColour end
     end
     if directional and S.CircleColour()=="quadrant" and x and (x~=0 or y~=0) then
-        if math.abs(y)>=math.abs(x) then value=y>=0 and north or south
-        else value=x>0 and east or west end
+        if math.abs(x)>math.abs(y) then value=sideColour
+        else value=y>=0 and forwardColour or backColour end
     end
     if value~=mark.ink then
         mark.ink=value
@@ -262,9 +262,14 @@ local function aim(mark,region,c,s)
     region:SetTexCoord(u-ux-vx,v-uy-vy,u-ux+vx,v-uy+vy,u+ux-vx,v+uy-vy,u+ux+vx,v+uy+vy)
 end
 
+-- The selected input source supplies its own neutral reading. An extra HUD
+-- dead zone can hide a direction already moving the character.
+local function hasDirection(x,y)
+    return x~=nil and (x~=0 or y~=0)
+end
+
 local function drawMark(mark,on,x,y,directional)
-    local length=x and math.sqrt(x*x+y*y) or 0
-    local moving=on and length>.10
+    local moving=on and hasDirection(x,y)
     mark.moving=moving
     mark.ray:SetShown(moving and not mark.face.theme.pointerOnly and S.CircleRays())
     mark.dot:SetShown(not not moving)
@@ -273,6 +278,7 @@ local function drawMark(mark,on,x,y,directional)
     ink(mark,x,y,directional)
     if moving and (mark.lastX~=x or mark.lastY~=y) then
         local face=mark.face
+        local length=math.sqrt(x*x+y*y)
         local magnitude=math.min(1,length)
         local width=mark.baseSize
         local travel=face.reach*magnitude
@@ -387,7 +393,7 @@ function S.CreateCirclePreview(parent,diameter,gallerySwatch)
         self.out.name="Corrected"
         drawMark(self.raw,not theme.pointerOnly and mode~="corrected",rx,ry,mode=="physical")
         drawMark(self.out,theme.pointerOnly or mode~="physical",x,y,true)
-        self.restDot:SetShown(theme.pointerOnly and x*x+y*y<=.10*.10)
+        self.restDot:SetShown(theme.pointerOnly and not self.out.moving)
         if time then self.clock=time%2.4 end
         animate(self)
     end
@@ -412,9 +418,9 @@ local function paint(panel,dt)
         rawOn,outOn=mode~="corrected",mode~="physical"
         x,y=S.DeviceVector(x,y,p.circleRotated)
     end
-    local mag=math.max(rawOn and x and x*x+y*y or 0,outOn and ox and ox*ox+oy*oy or 0)
     local shown=face:IsShown()
-    local show=T.char.circleAtRest or panel.editPreview or T.ArrangingPanels() or mag>(shown and .10^2 or .16^2)
+    local show=T.char.circleAtRest or panel.editPreview or T.ArrangingPanels()
+        or (rawOn and hasDirection(x,y)) or (outOn and hasDirection(ox,oy))
     if shown~=show then face:SetShown(show) end
     if not show then return end
     -- Held keys and centred sticks often report the same vectors for hundreds
@@ -430,7 +436,7 @@ local function paint(panel,dt)
     drawMark(face.raw,rawOn,x,y,not outOn)
     drawMark(face.out,outOn,ox,oy,true)
     animate(face,dt)
-    face.restDot:SetShown(theme.pointerOnly and ox~=nil and mag<=.10^2)
+    face.restDot:SetShown(theme.pointerOnly and ox~=nil and not face.out.moving)
     local labelRow=rawOn and -13 or 0
     if face.labelRow~=labelRow then
         face.out.text:SetPoint("TOP",face,"BOTTOM",0,labelRow)
