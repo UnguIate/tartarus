@@ -4,6 +4,11 @@ Put your World of Warcraft action bars in the shape of your keypad. Show your Na
 
 **[Tartarus Deck on CurseForge](https://www.curseforge.com/wow/addons/tartarus-deck)** · [Manual add-on ZIP](https://github.com/UnguIate/tartarus/releases/latest/download/TartarusDeck.zip) · [Windows x64 companion installer](https://github.com/UnguIate/tartarus/releases/latest/download/TartarusDeckCompanion-Setup-Windows-x64.exe)
 
+## Video guides
+
+- [Set up Tartarus Deck in WoW Forever](https://www.youtube.com/watch?v=77CW5uePX80)
+- [Watch the Tartarus keypad and MMO 7+ mouse in gameplay](https://www.youtube.com/watch?v=GTAeX4j9SLY)
+
 ![Four evenly spaced keypad zones and the Native zone editor](docs/images/native-zones.png)
 
 ## Install or update the add-on
