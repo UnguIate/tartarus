@@ -54,12 +54,13 @@ internal sealed partial class MainForm : Form
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(560, 410);
-        ClientSize = new Size(580, 390);
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16), ColumnCount = 1, RowCount = 5 };
+        MinimumSize = new Size(560, 474);
+        ClientSize = new Size(580, 454);
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16), ColumnCount = 1, RowCount = 7 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         foreach (var style in new[] {new RowStyle(SizeType.Absolute, 48), new RowStyle(SizeType.Percent, 100),
-            new RowStyle(SizeType.Absolute, 45), new RowStyle(SizeType.Absolute, 45), new RowStyle(SizeType.Absolute, 35)})
+            new RowStyle(SizeType.Absolute, 45), new RowStyle(SizeType.Absolute, 45),
+            new RowStyle(SizeType.AutoSize), new RowStyle(SizeType.AutoSize), new RowStyle(SizeType.AutoSize)})
             layout.RowStyles.Add(style);
         Controls.Add(layout);
         layout.Controls.Add(status, 0, 0);
@@ -72,7 +73,10 @@ internal sealed partial class MainForm : Form
         actions.Controls.Add(calibrate);
         actions.Controls.Add(steering);
         layout.Controls.Add(actions, 0, 3);
-        layout.Controls.Add(new Label { AutoSize = true, Text = "Minimize or close to keep running in the tray. Use Exit companion to disconnect and quit." }, 0, 4);
+        layout.Controls.Add(shortcutOption, 0, 4);
+        layout.Controls.Add(new Label { AutoSize = true, Margin = new Padding(22, 0, 3, 12),
+            Text = "Run /tdshield on in WoW to use your existing Alt+F4 action." }, 0, 5);
+        layout.Controls.Add(new Label { AutoSize = true, Text = "Minimize or close to keep running in the tray. Use Exit companion to disconnect and quit." }, 0, 6);
         try
         {
             if (settings.Read() is decimal saved) degrees.Value = saved;
@@ -92,6 +96,7 @@ internal sealed partial class MainForm : Form
         Deactivate += (_, _) => { if (capture != null) capture = new ForwardCalibration(); };
         refresh.Tick += (_, _) => RefreshView();
         SetUpTray();
+        SetUpShortcut();
     }
 
     private void ApplyAngle()
@@ -119,7 +124,7 @@ internal sealed partial class MainForm : Form
             else degrees.Value = angle;
             notice ??= $"Captured forward at {degrees.Value:0.0}°.";
         }
-        status.Text = capture?.Prompt ?? (state.Message.Length > 0 ? state.Message :
+        status.Text = capture?.Prompt ?? shortcutWarning ?? (state.Message.Length > 0 ? state.Message :
             notice ?? (state.Steering ? "Steering is connected. In WoW, type /tartarus pair to confirm." : Standby));
         calibrate.Enabled = state.Connected && !requested && !state.Steering;
         calibrate.Text = capture == null ? "Set my forward" : "Cancel calibration";

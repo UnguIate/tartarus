@@ -21,6 +21,10 @@ On your first login, type `/tartarus panels`. Choose **Analog** if you steer wit
 
 Supports **WoW Forever 1.60.1**. [Illustrated add-on guide](addon/README.md) · [Native zones, Focus and compass diagrams](docs/curseforge/README.md)
 
+To protect your bars, switch to each talent group, check the actions and type `/tdbars save` out of combat. Type `/reload` to write the saves to disk. Deck can then refill empty slots after a spec change. [Action bar recovery guide](addon/README.md#protect-action-bars-for-each-talent-group)
+
+If a keypad button sends **Alt+F4**, [set up the optional Alt+6 shortcut](companion/README.md#use-altf4-as-alt6-in-wow-forever) before using that combination. The Windows companion and the add-on each have a switch for it.
+
 ![First-run panel and movement options](docs/images/first-run.png)
 
 ## Use the Windows companion

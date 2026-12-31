@@ -31,6 +31,18 @@ function T.CommandName(command)
     return T.moveLabels[command] or _G["BINDING_NAME_" .. command] or command
 end
 
+-- A companion can forward Alt+F4 as Alt+6 while WoW is focused. A saved
+-- binding always wins. Ignore our own current override when rebuilding or
+-- preparing another preset, but leave an unrelated addon override alone.
+local function altSixAvailable()
+    local saved = GetBindingAction("ALT-6", false)
+    if saved and saved ~= "" and saved ~= "NONE" then return false end
+    local active = GetBindingAction("ALT-6", true)
+    if not active or active == "" or active == "NONE" then return true end
+    local old = installed["ALT-6"]
+    return old and (active == old or spellCommands[active] == old or T.profileClickActions[old] == active)
+end
+
 function T.BuildPlan(id, p)
     local plan, sources, physical, pressKeys = {}, {}, {}, {}
     local function add(chord, command, label)
@@ -76,6 +88,7 @@ function T.BuildPlan(id, p)
         if not ok then return nil, err end
         pressKeys[key] = pressKeys[key] or ("keyboard " .. p.move)
     end
+    local altF4 = pressKeys["ALT-F4"] and plan["ALT-F4"]
     local releases = {}
     for _, layer in ipairs(T.layers) do
         for key = 1, 27 do
@@ -106,6 +119,12 @@ function T.BuildPlan(id, p)
                 plan[prefix..key]=stickMode=="virtual" and "TARTARUSDECK_FOURWAY" or moves[key]
             end
         end
+    end
+    -- Only mirror a native keypad press. Never repurpose another control,
+    -- even one deliberately delegated to WoW, or a Snap Flex release.
+    if T.char and T.char.altF4Alias and T.BarInfo(altF4) and not physical["6"]
+        and not pressKeys["ALT-6"] and not plan["ALT-6"] and not releases["ALT-6"] and altSixAvailable() then
+        plan["ALT-6"] = altF4
     end
     return plan
 end
@@ -562,4 +581,33 @@ function T.PrepareCombatProfiles()
     controller:SetAttribute("active", T.char.active)
     controller:SetAttribute("alternate", T.char.alternate)
     refreshShortcuts()
+end
+
+if SlashCmdList then
+    SLASH_TARTARUSDECKSHIELD1 = "/tdshield"
+    SlashCmdList.TARTARUSDECKSHIELD = function(message)
+        if not T.char then return end
+        local cmd = (message or ""):lower():match("^%s*(.-)%s*$")
+        if cmd ~= "" and cmd ~= "status" and cmd ~= "on" and cmd ~= "off" then
+            T.Say("Use /tdshield on, off or status.")
+            return
+        end
+        if InCombatLockdown() then T.Say("Check or change the Alt+6 alias after combat."); return end
+        if cmd == "on" or cmd == "off" then
+            local previous = T.char.altF4Alias
+            T.char.altF4Alias = cmd == "on" or nil
+            local ok, err = T.SyncBindingOverrides()
+            if not ok then T.char.altF4Alias = previous; T.Say(err); return end
+            T.PrepareCombatProfiles()
+        end
+        local target = GetBindingAction("ALT-6", true) or ""
+        local slot = T.BarInfo(target) and T.Slot(target)
+        local action = slot and (T.SlotName(slot) or (GetActionInfo(slot) and "Unknown" or "Empty"))
+        local matches = slot and target == GetBindingAction("ALT-F4", true)
+        T.Say("Alt+6 alias "..(T.char.altF4Alias and "on" or "off")..". Alt+6 = "..T.CommandName(target)
+            ..(action and (" ("..action..")") or "")..(matches and ". Matches Alt+F4." or ". No matching Alt+F4 slot."))
+        if cmd == "on" and matches then
+            T.Say("Enable Alt+F4 forwarding in Tartarus Deck Companion before using that shortcut.")
+        end
+    end
 end

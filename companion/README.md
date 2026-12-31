@@ -35,6 +35,16 @@ If you skipped the driver during setup, run the installer again and select **Ins
 
 The public app supports analogue input. Choose ESDF, WASD or a digital D-pad directly in the add-on and Synapse. Automatic Synapse profile switching and four-way key translation are outside this public build. If another Tartarus helper is already running, exit it before opening this app.
 
+## Use Alt+F4 as Alt+6 in WoW Forever
+
+This optional shortcut works without steering or the ViGEmBus driver. It starts off. Use version 1.49.0 or newer of both the add-on and the companion.
+
+1. In WoW, leave Alt+6 free and type `/tdshield on` out of combat. Check that `/tdshield` reports **Matches Alt+F4** and the ability you expect for the current preset and talent group. [How the add-on chooses the slot](https://github.com/UnguIate/tartarus/blob/main/addon/README.md#keep-an-altf4-action-on-the-same-button)
+2. In the companion, tick **Send Alt+6 for Alt+F4 in WoW Forever**. You can also toggle the shortcut from the tray. The setting is saved in `%LOCALAPPDATA%\Tartarus Deck\wow-alt6.txt`.
+3. Keep the companion running while playing. If it reports a shortcut error, avoid Alt+F4 until the error is resolved. Use the game menu to exit WoW.
+
+The Windows setting applies to all characters and keyboards while WoW Forever is in front. One press of Alt+F4 sends one Alt+6. Other apps keep the normal Windows shortcut. If you exit the companion or disable forwarding, Alt+F4 can close WoW again. To remove the extra binding on a character, use `/tdshield off`.
+
 ## Build and test
 
 On 64-bit Windows with PowerShell 7, the .NET 10 SDK and Inno Setup 6, run the following from the repository root.

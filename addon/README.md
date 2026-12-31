@@ -69,6 +69,16 @@ Each character can save the main page, seven additional action bars and all thre
 | `/tdbars undo` | Swap the saved and previous copies for this group. Live slots stay untouched. |
 | `/tdbars off` or `/tdbars on` | Pause or resume automatic recovery for this character. |
 
+## Keep an Alt+F4 action on the same button
+
+If your keypad sends F4, holding Alt can close WoW. The [Windows companion](../companion/README.md#use-altf4-as-alt6-in-wow-forever) can forward that combination as Alt+6 while WoW Forever has focus. Both settings start off.
+
+1. Leave Alt+6 free. With your usual preset active and out of combat, type `/tdshield on` on each character you want to use. Deck gives Alt+6 the same WoW action bar slot as your keypad's Alt+F4. Saved bindings, other overrides and keypad assignments take priority.
+2. Type `/tdshield` to check the slot and ability without pressing either shortcut. Look for **Matches Alt+F4** and the expected ability. For example, Shield Wall must already be on that slot for the current talent group and stance. Check again after changing presets or groups.
+3. Once the slot matches, enable **Send Alt+6 for Alt+F4 in WoW Forever** in Tartarus Deck Companion. Keep the companion running. The add-on alone cannot stop Windows from closing WoW.
+
+If the slot is empty or does not match, check the active preset and Alt+6 bindings before using the button. To stop using the shortcut, turn off forwarding in Windows and type `/tdshield off` in WoW.
+
 ## Compass and thumb controls
 
 Under **Compass → Styles & display**, turn on **Show compass**. Choose **Chevron**, **Lance** or **Hairline dial**. The pointer travels farther as you push the stick. Move your cursor over the preview to try it. Guide marks, size and **Show at rest** control the display.

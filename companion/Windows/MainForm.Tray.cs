@@ -34,6 +34,7 @@ internal sealed partial class MainForm
         windowArt = LoadArt(Math.Max(32, DeviceDpi / 3));
         Icon = windowArt;
         trayMenu.Items.Add("Open companion", null, (_, _) => OpenSettings());
+        trayMenu.Items.Add(shortcutMenu);
         var disconnect = trayMenu.Items.Add("Disconnect steering", null, (_, _) => bridge.SetSteering(false));
         trayMenu.Items.Add(new ToolStripSeparator());
         trayMenu.Items.Add("Exit companion", null, (_, _) => { exiting = true; Close(); });
@@ -93,6 +94,8 @@ internal sealed partial class MainForm
             resourcesDisposed = true;
             exiting = true;
             refresh.Stop();
+            shortcutTimer.Dispose();
+            shortcut?.Dispose();
             tray.Visible = false;
             tray.Dispose();
             trayMenu.Dispose();

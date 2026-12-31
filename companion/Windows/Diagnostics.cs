@@ -62,6 +62,8 @@ internal static class Diagnostics
         {
             CheckAppIcons();
             log.WriteLine("All 10 native Windows icon dimensions, resources and gold/teal silhouettes passed.");
+            WowShortcut.CheckOffline();
+            log.WriteLine("WoW Forever Alt+F4 routing, modifier, focus, repeat and release checks passed without installing a hook or sending keys.");
             int cases = 0;
             foreach (int angle in new[] { -180, -90, -30, 0, 30, 90, 180 })
             foreach (double magnitude in new[] { 0, .03, .25, .5, .9, 1 })
