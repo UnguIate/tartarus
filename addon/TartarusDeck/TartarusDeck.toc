@@ -10,6 +10,7 @@
 
 Layout.lua
 SpecBindings.lua
+BarGuard.lua
 Zones.lua
 MenuActions.lua
 Bindings.lua

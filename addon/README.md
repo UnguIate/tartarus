@@ -52,6 +52,23 @@ Training captures practice input, leaves bindings unchanged and never casts a sp
 
 WoW HUD snapshots store Blizzard Edit Mode systems and floating chat positions. **Include Deck bindings** saves keypad assignments. WoW retains the actual spells, items and macros on its character action bars. Save and load layouts outside combat.
 
+## Protect action bars for each talent group
+
+Open **Layouts → Protect action bars** or type `/tdbars`. Check the active group and arrange the bars, then choose **Save current bars**. Repeat for your second group. Use `/reload` out of combat to write the saves to disk. This works independently of the keypad preset, the Spec bindings switch and any named layouts.
+
+Deck compares two settled reads after login, loading screens and talent group changes. It also checks after three different protected spells disappear together outside combat. Automatic recovery only fills empty slots. It waits through combat during a transition and skips unfamiliar layouts, occupied slots and a busy cursor. It never casts spells or changes your bindings.
+
+Each character can save the main page, seven additional action bars and all three Warrior stance pages. Recovery supports known spells, available items, uniquely named macros and equipment sets. Mount journal actions and other unsupported buttons are skipped. Keep macros uniquely named. Changing the talents in a group does not automatically replace its save.
+
+| Command | Action |
+| --- | --- |
+| `/tdbars check` | Compare this group with its save without changing anything. |
+| `/tdbars restore` | Fill missing actions for this group, even if automatic recovery is paused. |
+| `/tdbars save` | Create the first save for this group. |
+| `/tdbars replace` | Approve the current bars after intentional edits. Keep one previous copy. |
+| `/tdbars undo` | Swap the saved and previous copies for this group. Live slots stay untouched. |
+| `/tdbars off` or `/tdbars on` | Pause or resume automatic recovery for this character. |
+
 ## Compass and thumb controls
 
 Under **Compass → Styles & display**, turn on **Show compass**. Choose **Chevron**, **Lance** or **Hairline dial**. The pointer travels farther as you push the stick. Move your cursor over the preview to try it. Guide marks, size and **Show at rest** control the display.

@@ -185,6 +185,39 @@ function T.MakeLayoutLibrary(page, card, menuButton)
         report(ok,err,"Layout deleted.")
     end)
     lib.cancel = T.Control(recall,"Cancel",394,293,120,30,function() lib.confirm=nil; lib:Update() end)
+    -- The active talent group owns this backup independently of the named layout.
+    if T.BarGuardStatus and T.BarGuardCommand then
+        lib.barGuard = menuButton(recall,"Protect action bars",16,338,498,function(button)
+            if InCombatLockdown() then return end
+            local status, saved, auto = T.BarGuardStatus()
+            local function run(command)
+                if InCombatLockdown() or not button:IsVisible() then return end
+                lib.confirm=nil
+                if T.BarGuardStatus() ~= status then
+                    lib.feedback:SetText("Your active spec or backup changed. Open the action bar menu again.")
+                else
+                    local message = T.BarGuardCommand(command)
+                    lib.feedback:SetText(message or "")
+                end
+                lib:Update()
+            end
+            T.ContextMenu(button,function(_,root)
+                root:CreateTitle(status)
+                if saved then
+                    root:CreateButton("Check for missing actions",function() run("check") end)
+                    root:CreateButton("Restore missing actions",function() run("restore") end)
+                    root:CreateButton("Update saved bars"):CreateButton("Replace with current bars",function() run("replace") end)
+                else
+                    root:CreateButton("Save current bars",function() run("save") end)
+                end
+                if auto then
+                    root:CreateButton("Turn off automatic restore",function() run("off") end)
+                elseif saved then
+                    root:CreateButton("Turn on automatic restore",function() run("on") end)
+                end
+            end)
+        end)
+    end
     lib.feedback = T.Text(page,"GameFontHighlightSmall","",24,509)
     lib.feedback:SetWidth(980)
     page:HookScript("OnHide",function()
@@ -226,6 +259,11 @@ function T.MakeLayoutLibrary(page, card, menuButton)
         self.delete.label:SetText(self.confirm=="delete" and "Confirm delete" or "Delete")
         self.update.label:SetText(self.confirm=="update" and "Confirm update" or "Update from current setup")
         self.cancel:SetShown(self.confirm ~= nil)
+        if self.barGuard then
+            local status = T.BarGuardStatus()
+            self.barGuard.label:SetText("Protect action bars  ·  "..status)
+            T.Mark(self.barGuard,false,not InCombatLockdown())
+        end
     end
     return lib
 end
