@@ -46,20 +46,6 @@ local function numeric(text)
     if v and v==v and math.abs(v)<=180 then return v end
 end
 
-function T.SetCircleMode(mode)
-    if InCombatLockdown() or not S.Profile() then return end
-    T.char.stickCircle=mode~="off" and mode or nil
-    T.LayoutDirectionCircle(false)
-    T.UpdateEditor()
-end
-
-function T.ToggleCircleLabels()
-    if InCombatLockdown() then return end
-    T.char.hideCircleLabels=not T.char.hideCircleLabels or nil
-    T.LayoutDirectionCircle(false)
-    T.UpdateEditor()
-end
-
 local pairSteps={
     idle={
         title="Calibrate in Windows", button="Pair companion",
@@ -192,7 +178,7 @@ function T.MakeStickAnglePanel(e,parent,card)
             local compare=not public or state=="paired"
             showOutput(compare); corrected:SetShown(compare); physical:SetShown(compare); hardware:SetShown(compare)
         end
-        raw(x,y); output(ox,oy)
+        raw(S.DeviceVector(x,y,profile and profile.circleRotated)); output(ox,oy)
         local compare=not public or state=="paired"
         if compare then
             mark(corrected,route=="corrected",ready and ox~=nil)

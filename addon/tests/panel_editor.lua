@@ -41,8 +41,11 @@ scene:Click("Shift"); assert(not T.DynamicLayers().Shift)
 scene:Click("Shift"); assert(T.DynamicLayers().Shift)
 scene:Click("Native zones"); scene:Click("Appearance")
 assert(e.pages.Appearance:IsVisible())
-scene:Click("Keybindings"); assert(e.diagram:IsVisible())
-scene:Click("Finger guides"); assert(e.guideTitle:IsVisible())
+scene:Click("Setup"); assert(e.dpad:IsVisible() and not e.keyChooser)
+assert(not e.tabs.Keybindings and not e.pages.Keybindings)
+assert(not e.tabs["Finger guides"])
+T.char.editorTab="Finger guides"; T.UpdateEditor()
+assert(T.char.editorTab=="Panels" and e.pages.Panels:IsVisible() and not e.dpad:IsVisible())
 T.ReleaseNative()
 assert(ActionButton1.parent==MainActionBar and MainActionBar:GetAlpha()==1 and MainActionBar:IsMouseClickEnabled())
 -- First-run entry points and the legacy account's implicit companion preference.
@@ -59,5 +62,6 @@ assert(e.profiles.wow:IsVisible() and e.profiles.sweetie:IsVisible() and e.profi
 TartarusDeckDB={wow={move="Stick"}}
 TartarusDeckCharacter={active="wow",layout="native",editorTab="Keybindings",clusterLayout={NativeBase={x=10,y=34,scale=1.2}}}
 scene:Login()
-assert(T.char.active=="wow" and T.db.followSynapse~=false and T.char.editorTab=="Keybindings" and T.char.clusterLayout.NativeBase.x==10)
+T.OpenEditor(); T.UpdateEditor()
+assert(T.char.active=="wow" and T.db.followSynapse~=false and T.char.editorTab=="Panels" and T.char.clusterLayout.NativeBase.x==10)
 print("Editor clicks, native ownership and mirrors, cell picker, parked main buttons, empty zones, both layouts and stock restoration passed.")

@@ -17,21 +17,20 @@ local T=scene:Load()
 local S=T.StickAngle
 S.Choose(true)
 T.char.stickCircle="both"; T.char.circleAtRest=true
-assert(S.SetCircleTheme("moonblade")); T.LayoutDirectionCircle(false)
+assert(S.SetCircleTheme("chevron")); T.LayoutDirectionCircle(false)
 local panel=TartarusDeckStickCompass
 local f=panel.dial
 local function tick() panel.scripts.OnUpdate(panel,.022) end
 local function near(a,b) assert(math.abs(a-b)<.00001) end
 local function points(x,y,label)
-    tick();assert(f.out.dot:IsVisible() and not f.raw.dot:IsVisible() and not f.out.ray:IsShown())
-    assert(not f.raw.text:IsVisible() and f.out.text:IsVisible() and f.out.name==label)
+    tick(); assert(f.out.dot:IsVisible() and not f.raw and not f.out.text and f.out.name==label)
     local _,_,_,px,py=f.out.dot:GetPoint(1)
-    near(px,0); near(py,0)
     local length=math.sqrt(x*x+y*y)
+    near(px,x*f.reach/math.max(1,length)); near(py,y*f.reach/math.max(1,length))
     near(f.out.nx,x/length); near(f.out.ny,y/length)
 end
 -- A read from the movement stick follows the selected endpoint even when the
--- player's comparison preference is Physical, and the other endpoint diverges.
+-- legacy layout was set to Physical, and the other endpoint diverges.
 T.char.stickCircle="physical"
 points(.4,.8,"Corrected")
 T.db.wow.circleRotated=true; S.Choose(false);points(-.6,.3,"Physical")
@@ -59,7 +58,7 @@ keys.UP=true;TartarusDeckForwardRequest="1700000000:-109"
 devices[out].productID=1;S.Scan()
 local _,_,_,_,source=S.Directions();assert(source=="preview")
 tick();assert(not f.out.dot:IsShown() and f.out.name=="Corrected")
--- A combined or third controller selection is labelled and read directly. An
+-- A combined or third controller selection is read directly. An
 -- unavailable sample can never show a bearing from a different controller.
 selected=0;maps[90]={sticks={{},{x=0,y=-.7,len=.7}}}
 points(0,-.7,"Combined")
@@ -69,40 +68,16 @@ maps[24]=nil;tick();assert(not f.out.dot:IsVisible() and f.out.name=="Unavailabl
 local gallery=S.CreateCirclePreview(UIParent,100)
 gallery:Refresh("chevron",step,0)
 assert(gallery.out.dot:IsVisible() and not gallery.restDot:IsShown())
-local function rgb(mark)
-    return table.concat(mark.ink,",")
+for _,theme in ipairs(S.CircleThemes) do
+    gallery:Refresh(theme.id,0,1)
+    assert(gallery.plate:IsShown()==(theme.id=="hairline") and gallery.out.dot:IsVisible())
+    gallery:Refresh(theme.id,0,0)
+    assert(not gallery.out.dot:IsShown() and gallery.restDot:IsVisible())
 end
-assert(S.CircleColour()=="fixed" and S.SetCircleColour("quadrant") and not S.SetCircleColour("x"))
-local function directionColour(x,y)
-    gallery:Refresh("wayfinder",x,y)
-    assert(not gallery.raw.dot:IsShown() and not gallery.plate:IsShown())
-    return rgb(gallery.out)
-end
-local forward,side,back=directionColour(0,1),directionColour(1,0),directionColour(0,-1)
-assert(forward~=side and back~=side and forward~=back)
-for _,sign in ipairs({-1,1}) do
-    assert(directionColour(sign,0)==side)
-    assert(directionColour(sign*.8,.6)==side and directionColour(sign*.8,-.6)==side)
-    assert(directionColour(sign*.6,.8)==forward and directionColour(sign*.6,-.8)==back)
-    assert(directionColour(sign*.5,.5)==forward and directionColour(sign*.5,-.5)==back)
-end
-gallery:Refresh("clean",0,1);local blue=rgb(gallery.raw)
-gallery:Refresh("clean",1,0);assert(rgb(gallery.raw)==blue)
-assert(S.SetCircleColour("fixed") and not T.char.circleColour)
-gallery:Refresh("moonblade",1,0);local fixed=rgb(gallery.out)
-gallery:Refresh("moonblade",0,1);assert(rgb(gallery.out)==fixed)
-gallery:Refresh("moonblade",0,0);assert(not gallery.out.dot:IsShown() and gallery.restDot:IsVisible())
-for _,id in ipairs({"moonblade","wayfinder","soulshard","wisp"}) do
-    assert(S.CircleUsesSingle(id))
-    gallery:Refresh(id)
-    assert(gallery.plate:IsShown()==(id=="wisp") and gallery.out.dot:GetWidth()>70)
-end
-assert(not S.CircleUsesSingle("arcane") and not S.CircleUsesSingle("invalid"))
 for _,alpha in ipairs({100,75,50,25,0}) do
     assert(S.SetCircleDialOpacity(alpha) and S.CircleDialOpacity()==alpha)
-    gallery:Refresh("wisp");near(gallery.plate:GetAlpha(),alpha/100);near(gallery.out.dot:GetAlpha(),1)
+    gallery:Refresh("hairline");near(gallery.plate:GetAlpha(),alpha/100);near(gallery.out.dot:GetAlpha(),1)
 end
 assert(not S.SetCircleDialOpacity(24) and S.CircleDialOpacity()==0)
 assert(S.SetCircleDialOpacity(100) and not T.char.circleDialOpacity)
-print("Active movement source, neutral/deadzone, combined, four-way, borderless pointers, direction colours and dial opacity passed.")
-
+print("Active movement source, neutral input, combined, four-way, full travel and dial opacity passed.")

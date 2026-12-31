@@ -52,7 +52,7 @@ local T=scene:Load()
 local fakeStock=ActionButton1:CreateFontString(nil,"OVERLAY","GameFontHighlight")
 T.Refresh();T.OpenPanels()
 local ed=TartarusDeckEditor
-local tab=ed.tabs["Keybindings"].label
+local tab=ed.tabs.Setup.label
 local original,searchOriginal=tab:GetFontObject(),ed.picker.search:GetFontObject()
 local nativeFont=fakeStock:GetFontObject()
 assert(made==0)

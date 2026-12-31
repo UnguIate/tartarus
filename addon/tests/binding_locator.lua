@@ -12,7 +12,7 @@ C_ActionBar.HasAction=function() return occupied end
 C_ActionBar.GetActionTexture=function() return 77123 end -- identical spell art in every slot
 local function enter(b) assert(b:IsVisible());b.scripts.OnEnter(b) end
 local function leave(b) b.scripts.OnLeave(b) end
-local function click(b) b.scripts.OnClick(b,"LeftButton") end
+local function click(b) assert(b:IsVisible() and b.enabled); b.scripts.OnClick(b,"LeftButton") end
 local function markers(wanted)
     local n=0
     for _,f in ipairs(scene.nodes) do
@@ -32,23 +32,35 @@ local function face(panel,key,layer)
 end
 -- Physical keys 2 and 3 share a bound command as well as an icon.
 T.db.wow.binds.Base[3]=T.Effective("wow",T.db.wow,2,"Base")
-T.OpenPanels();T.Refresh();scene:Click("Keybindings")
+T.OpenPanels();T.Refresh()
 local e=TartarusDeckEditor
 local base,shift=TartarusDeckNativeBase,TartarusDeckNativeShift
+local ui=e.panelEditor
+enter(ui.grid.tiles[1]);assert(markers(face(base,2,"Base"))==1)
+click(ui.grid.tiles[1]);assert(markers()==0)
+scene:Click("Done",ui.inspector)
+click(ui.listRows[2])
+enter(ui.grid.tiles[1]);assert(markers(face(shift,2,"Shift"))==1)
+leave(ui.grid.tiles[1]);assert(markers()==0)
+scene:Click("Setup")
+click(e.otherKeys)
 enter(e.caps[2]);assert(markers(face(base,2,"Base"))==1)
 click(e.layers.Shift);assert(markers()==0)
 enter(e.caps[2]);assert(markers(face(shift,2,"Shift"))==1)
 leave(e.caps[2]);assert(markers()==0)
--- Refreshing the mouse page should not redraw the hidden keypad. Returning to
--- Keypad must repaint its visible buttons with the current bindings.
+e.keyChooser:Hide()
+-- Setup should paint hardware keys only while their chooser is open.
 local setFaceTexture, keypadPaints=T.SetFaceTexture,0
 T.SetFaceTexture=function(...) keypadPaints=keypadPaints+1; return setFaceTexture(...) end
 click(e.bindingSources.Mouse)
 T.UpdateEditor()
 assert(keypadPaints==0)
-click(e.bindingSources.Keypad)
+click(e.bindingSources.Setup)
+assert(keypadPaints==0)
+click(e.otherKeys)
 assert(keypadPaints>=27)
 T.SetFaceTexture=setFaceTexture
+e.keyChooser:Hide()
 click(e.bindingSources.Mouse)
 local tile=e.mouseCaps[1]
 local mouse=TartarusDeckNativeMouse
@@ -83,12 +95,11 @@ occupied=true
 T.Select("off",true);assert(markers()==0)
 T.Select("wow",true)
 enter(tile);assert(markers()==1)
-scene:Click("Finger guides");assert(markers()==0)
-scene:Click("Keybindings")
-click(e.bindingSources.Keypad)
+click(e.bindingSources.Setup);assert(markers()==0)
 T.db.dpad.thumbPanel=true
 T.db.dpad.separatePadLayers=true
 T.db.dpad.padLayers.Shift=true;T.Select("dpad",true);T.Refresh()
+click(e.otherKeys); click(e.layers.Shift)
 enter(e.caps.Up)
 assert(markers(face(TartarusDeckNativePadShift,"Up","Shift"))==1)
 leave(e.caps.Up)
@@ -96,12 +107,14 @@ local thumb=TartarusDeckThumbButtons
 for layer,page in pairs(thumb.pages) do page:SetShown(layer=="Shift") end
 enter(e.caps.HyperShift);assert(markers(face(thumb,"HyperShift","Shift"))==1)
 leave(e.caps.HyperShift)
+e.keyChooser:Hide()
 -- In Focus, physically hidden pages stay hidden; a visible cooldown reminder can
 -- identify an inactive layer even when the foreground slot uses the same artwork.
 T.Select("wow",true);T.SetLayout("focus");T.ToggleWatch(T.db.wow,2,"Shift");T.Refresh()
 local focus=TartarusDeckNativeDynamic
 for layer,page in pairs(focus.pages) do page:SetShown(layer=="Base") end
 local pin=TartarusDeckWatchwowShift2
+click(e.otherKeys); click(e.layers.Shift)
 enter(e.caps[2]);assert(pin:IsVisible() and markers(pin.badge)==1)
 pin:Hide();T.RefreshBindingLocator("Shift");assert(markers()==0 and not focus.pages.Shift:IsVisible())
 focus.pages.Shift:Show();T.RefreshBindingLocator("Shift");assert(markers(face(focus,2,"Shift"))==1)

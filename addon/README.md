@@ -18,11 +18,30 @@ The supported game version is **WoW Forever 1.60.1**, interface **16001**. You c
 
 - **Panels → Native zones** starts with Native, Shift, Ctrl and Alt. Choose **Key columns…** to crop the physical keypad while keeping keys in their original rows. On the full grid, **Thumb keys** can fill the gaps at the bottom with the three thumb buttons.
 - **Panels → Focus** shows one keypad. Choose the modifiers that change its layer. Pin an ability as a **cooldown reminder** to keep it visible while its layer is hidden.
-- Drag a spell, item or macro onto a WoW action slot. To change what the physical key sends, open **Keybindings**, select the key, then **Learn input** or **Choose binding**. A mint mark in the zone preview identifies a main-bar action that follows stance or form changes. **Advanced sources…** edits these and pet-bar assignments.
+- Drag a spell, item or macro onto a WoW action slot. A mint mark in the zone preview identifies a main-bar action that follows stance or form changes. **Advanced sources…** edits these and pet-bar assignments.
+- In **Panels**, click a key in the Native or Focus preview. **Choose binding** assigns the action for the displayed layer. **Learn input** records what the physical key sends across layers. In Focus, you can pin a cooldown reminder from the same window.
+- Open **Setup → Other keys…** for keys outside the preview, thumb buttons and D-pad directions. **Setup → Keypad & stick** holds movement and specialisation settings. **Setup → Mouse** manages mouse shortcuts and groups.
 - **Arrange panels** lets you move and resize. A mouse or reminder group has one outline and one resize handle. **Shift-drag** a member to pull it out, or drop a mouse button onto another group to join or reorder it.
-- **Appearance** controls panel borders, modifier highlights, key labels and titles. **Finger guides** colours the individual button rims.
+- Under **Appearance → Panel borders**, choose **Active only** or **All zones**. Set the style, colour and width of the active zone. **All zones** adds a separate row for the other zones. Mouse strips, reminders and thumb buttons stay outside these settings.
+- **Appearance → Clean Mode** or `/tartarus clean` switches to edge-to-edge square icons. By default a thin line above the active zone changes colour with the modifier. Each mode remembers its own borders. Key numbers dim on empty slots. Counts and cooldowns stay visible. Four aligned 5 × 3 panels and nearby mouse strips fit into a tighter row.
+
+Use `/tartarus clean on` or `/tartarus clean off` outside combat and WoW Edit Mode. Turning it off restores the previous artwork and the positions of panels you haven't moved. Save a named layout to keep the style with it. Clean Mode uses the optional **Tartarus Deck HD** library when installed. Missing icons use WoW's own artwork. Restart WoW fully after adding a texture library.
 
 ![Four keypad zones arranged in a row](../docs/images/native-zones.png)
+
+## Practise on your panels
+
+Out of combat, right-click the Tartarus minimap icon and choose **Training**. The same menu is at the top of the editor. Press **Esc** at any time to stop and see your results.
+
+| Mode | Shortcut | How to practise |
+| --- | --- | --- |
+| Highlight only | `/tartarus train panels` | A gold outline marks a random ability on your panels. Press its current binding or click the tile. The outline stays there until you get it right. |
+| Guided | `/tartarus train` | The centre prompt shows the spell and physical key. The panel highlights that same key. |
+| Hard | `/tartarus train hard` | Recall the key from the spell icon and name. A wrong press or a three-second wait reveals the key. Waiting counts as a hint. Only wrong presses count as misses. |
+
+**Highlight only** reads visible ability tiles across panels, including mouse shortcuts. You can click an unbound ability. **Guided** and **Hard** use visible numbered keypad keys with spell actions. In Hard mode, identical prompts accept any of their matching bindings.
+
+Training captures practice input, leaves bindings unchanged and never casts a spell. Release the key and any modifiers to advance. Combat or a change to the active layout ends practice. Start another session after changing stance to practise the new page.
 
 ## Save a compact and a full keypad
 
@@ -35,11 +54,11 @@ WoW HUD snapshots store Blizzard Edit Mode systems and floating chat positions. 
 
 ## Compass and thumb controls
 
-Open **Compass → Styles & display**, choose a face or standalone pointer, and enable **Markers**. **Stick strength** controls how a standalone pointer travels or grows. Choose **Thin ring**, **4 cardinal marks** or **8 compass marks** for guides. On a compass face you can turn off **Centre lines**. **Show labels**, **Show at rest** and **Move / resize circle** control its appearance in play.
+Under **Compass → Styles & display**, turn on **Show compass**. Choose **Chevron**, **Lance** or **Hairline dial**. The pointer travels farther as you push the stick. Move your cursor over the preview to try it. Guide marks, size and **Show at rest** control the display.
 
-![Compass faces and standalone pointers](../docs/images/compass-styles.png)
+**Centre pointer** adds a small chevron that estimates your character’s facing while moving. Straight up means camera forward. For example, while strafing left the movement pointer travels left and the centre chevron can stay forward. WoW does not expose the live camera angle, so independent camera orbits and turn animations can differ from this estimate.
 
-For digital directions, choose **Keybindings → Keypad → D-pad → 4-way** or **8-way**. Assign distinct Synapse keystrokes to any diagonals you want to bind individually. **D-pad calibration** learns those keys. Enable **D-pad modifiers** to give a direction different actions on different layers. Thumb buttons can open WoW menus through **Menu action**.
+For digital directions, choose **Setup → D-pad → 4-way** or **8-way**. Assign distinct Synapse keystrokes to any diagonals you want to bind individually. **D-pad calibration** learns those keys. Enable **D-pad modifiers** to give a direction different actions on different layers. Thumb buttons can open WoW menus through **Menu action**.
 
 ### Pair the optional Windows companion
 

@@ -33,12 +33,14 @@ local function makePicker()
         profileLabels[id] = T.Text(row, "GameFontHighlight", "", 5, 5)
     end
     local footer = CreateFrame("Frame", nil, picker, "SecureHandlerStateTemplate")
-    footer:SetSize(160, 30)
+    footer:SetSize(160, 58)
     footer:SetPoint("TOP", picker, "BOTTOM")
+    if picker.SetClampRectInsets then picker:SetClampRectInsets(0,0,0,-footer:GetHeight()) end
     T.Fill(footer, "BACKGROUND", 0.045, 0.07, 0.085, 0.98)
     T.Control(footer, "Edit panels", 4, 2, 152, 25, function()
         if not InCombatLockdown() then picker:Hide(); T.OpenPanels() end
     end)
+    T.MakeTrainingButton(footer,4,29,152,picker):SetHeight(25)
     RegisterStateDriver(footer, "visibility", "[combat] hide; show")
     picker:Hide()
     button:SetFrameRef("picker", picker)
@@ -101,7 +103,7 @@ function T.InitMinimap()
         GameTooltip:AddLine("Active profile · " .. T.profileLabels[T.char.active], 1, 1, 1)
         if T.pending then GameTooltip:AddLine("Requested · " .. T.profileLabels[T.pending]) end
         GameTooltip:AddLine(InCombatLockdown() and "Click to switch bindings now."
-            or "Click to open the editor. Right-click for profiles. Drag to move.", 0.76, 0.8, 0.84)
+            or "Click to open the editor. Right-click for profiles and training. Drag to move.", 0.76, 0.8, 0.84)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)

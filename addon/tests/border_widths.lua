@@ -22,7 +22,7 @@ local function checkLine(panel,rim,value)
     near(rails[1]:GetHeight(),value*unit);near(rails[2]:GetWidth(),value*unit)
 end
 local function activePanelWidth(panel,w) assert(panel.border:IsShown());checkLine(panel,panel.border,w) end
-assert(base.border==base.primaryBorder and not base.useActiveBorder)
+assert(base.border==base.primaryBorder and base.activeRim==base.restingRim)
 choose(e.borderRows.active.width,"5 px");assert(T.char.panelBorder.width==3 and T.GetBorderWidth("resting")==3)
 choose(e.borderRows.resting.width,"1 px");assert(T.GetBorderWidth("active")==5)
 assert(e.borderRows.resting.width.label:GetText()=="1 px" and e.borderRows.active.width.label:GetText()=="5 px")
@@ -30,9 +30,9 @@ local driver
 for _,f in ipairs(scene.nodes) do if f.attrs["rule-tdzone"] then driver=f;break end end
 local function hold(state) driver:SetAttribute("state-tdzone",state);driver.scripts.OnAttributeChanged(driver,"state-tdzone") end
 hold("Base")
-assert(base.useActiveBorder and shift.useActiveBorder)
+assert(base.activeRim~=base.restingRim and shift.activeRim~=shift.restingRim)
 activePanelWidth(base,5);activePanelWidth(shift,1)
-assert(base.borderReserve==7 and shift.borderReserve==7 and T.PanelBorderOutset(base.clusterKey,true)==7)
+assert(base.borderReserve==5 and shift.borderReserve==5 and T.PanelBorderOutset(base.clusterKey,true)==5)
 local titleY=select(5,base.layerTitles[1]:GetPoint(1))
 local count=#scene.nodes
 InCombatLockdown=function() return true end
@@ -41,19 +41,16 @@ assert(#scene.nodes==count and base.border==base.primaryBorder and not base.prep
 assert(not shift.primaryBorder:IsShown() and select(5,base.layerTitles[1]:GetPoint(1))==titleY)
 assert(not T.SetBorderWidth("active",2) and T.GetBorderWidth("active")==5)
 InCombatLockdown=function() return false end
-activePanelWidth(mouse,1)
-assert(T.PanelBorderOutset(T.PanelBorderKey(mouse),false)==3)
+assert(not mouse.border and T.PanelBorderOutset(mouse.clusterKey,false)==0)
 local items={}
 for _,p in ipairs({base,shift}) do items[#items+1]={key=p.clusterKey,w=100,h=60,dx=0,dy=0,zoom=1,minZoom=.5} end
 local points=assert(T.ZoneRowPositions(items,8,0,0))
 local pixel=PixelUtil.GetPixelToUIUnitFactor()/UIParent:GetEffectiveScale()
-near(points[shift.clusterKey][1]-points[base.clusterKey][1]-100,(7+8+7)*pixel)
+near(points[shift.clusterKey][1]-points[base.clusterKey][1]-100,(5+8+5)*pixel)
 T.SetPanelBorderMode("active");hold("Base");activePanelWidth(base,5);assert(not shift.border:IsShown())
-T.SetPanelBorderPolicy(shift.clusterKey,"always");hold("Base");activePanelWidth(shift,1)
-T.SetPanelBorderPolicy(base.clusterKey,"never");assert(not base.border:IsShown() and T.PanelBorderOutset(base.clusterKey,true)==0)
-T.SetBorderArtwork(shift.clusterKey,"active","Fantasy");hold("Shift");activePanelWidth(shift,5)
-assert(shift.border.style=="Fantasy" and shift.borderReserve==9)
-T.SetPanelBorderPolicy(base.clusterKey,"inherit");T.SetPanelBorderMode("all")
+T.ChooseBorderArtwork(nil,"active","Fantasy");hold("Shift");activePanelWidth(shift,5)
+assert(shift.border.style=="Fantasy" and shift.borderReserve==7)
+T.ChooseBorderArtwork(nil,"active","Simple");T.SetPanelBorderMode("all")
 -- Both live samples retain their own style and physical width.
 local rows=e.borderRows
 for _,style in ipairs(T.borderStyles) do
@@ -69,4 +66,4 @@ assert(T.GetBorderWidth("resting")==1 and T.GetBorderWidth("active")==4)
 T.SetBorderWidth("active",3); T.SetBorderWidth("resting",3)
 assert(T.char.panelBorder.width==3 and not T.char.panelBorder.activeWidth and not T.char.panelBorder.restingWidth)
 assert(T.GetBorderWidth("active")==3 and T.GetBorderWidth("resting")==3)
-print("Independent physical widths, legacy saves, combat transitions, utility visibility, title/row reserves and paged previews passed.")
+print("Independent physical widths, legacy saves, combat transitions, utility visibility, title/row reserves and live previews passed.")

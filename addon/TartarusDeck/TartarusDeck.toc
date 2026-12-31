@@ -4,6 +4,7 @@
 ## Notes: Build action panels around your keypad, switch binding profiles, and track abilities across modifier layers.
 ## Version: 1.48.4
 ## X-Tartarus-Stick: 1
+## OptionalDeps: TartarusDeckHD
 ## SavedVariables: TartarusDeckDB, TartarusDeckForwardRequest, TartarusDeckProfileRequest
 ## SavedVariablesPerCharacter: TartarusDeckCharacter
 
@@ -12,7 +13,8 @@ SpecBindings.lua
 Zones.lua
 MenuActions.lua
 Bindings.lua
-FingerGuides.lua
+CleanMode.lua
+ButtonFaces.lua
 ButtonLayout.lua
 Typography.lua
 Bars.lua
@@ -40,6 +42,7 @@ ZoneActionEditor.lua
 PanelPreview.lua
 PanelEditor.lua
 AppearanceGallery.lua
+CompassPage.lua
 MouseGroupEditor.lua
 SavedHUD.lua
 SavedLayouts.lua

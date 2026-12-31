@@ -1,85 +1,43 @@
 local scene=assert(loadfile("tests/fixtures/ui.lua"))()
 local T=scene:Load()
-function GameTooltip:IsOwned(button) return self.owner==button end
-T.SetSharedBorderPair("Simple","Runic")
-T.SetPanelBorderMode("all")
-T.ChooseBorderColour("resting","Violet")
-T.ChooseBorderColour("active","Original colours")
+local menu
+MenuUtil={CreateContextMenu=function(_,build)
+    menu={CreateTitle=function() end,CreateRadio=function(self,label,test,choose,v)
+        self[label]={checked=function() return test(v) end,choose=function() choose(v) end}
+    end};build(nil,menu)
+end}
+local function click(b) assert(b:IsVisible() and b.enabled);b.scripts.OnClick(b,"LeftButton") end
+local function choose(b,id) click(b);assert(menu[id],id).choose() end
+T.Refresh()
 T.OpenAppearance("Panel borders")
 local e=TartarusDeckEditor
-
-local function click(b)
-    assert(b:IsVisible() and b.enabled)
-    b.scripts.OnClick(b,"LeftButton")
-end
-local function sample(role) return e.borderRows[role].sample.border end
-local function browse(style)
-    local pages=math.ceil(#T.borderStyles/#e.borderTiles)
-    for page=2,pages do
-        if e.artworkPrev.enabled then click(e.artworkPrev) end
+click(e.borderModes.all)
+for _,role in ipairs({"resting","active"}) do
+    local row=e.borderRows[role]
+    local sample=row.sample
+    assert(#row.icons==5 and row.icons[1]:GetWidth()*5==sample:GetWidth())
+    click(row.artwork)
+    local options=menu
+    for _,style in ipairs(T.borderStyles) do
+        assert(options[style],style)
+        choose(row.artwork,style)
+        click(row.artwork)
+        assert(menu[style].checked() and row.artwork.label:GetText()==style)
+        assert(row.sample==sample and sample.border:IsVisible() and sample.border.style==style)
+        click(row.colour)
+        assert((menu["Original colours"]~=nil)==T.StyleHasOriginalColours(style))
+        assert((menu["Layer colour"]~=nil)==(role=="active"))
+        assert((menu["Muted metal"]~=nil)==(role=="resting"))
     end
-    for page=1,pages do
-        for _,tile in ipairs(e.borderTiles) do
-            if tile:IsVisible() and tile.style==style then return tile end
-        end
-        if page<pages then click(e.artworkNext) end
+    choose(row.artwork,"Line")
+    for _,width in ipairs(T.activeZoneWidths) do
+        choose(row.width,width.." px")
+        local line=sample.border.edges[1]
+        local pixel=PixelUtil.GetPixelToUIUnitFactor()/sample:GetEffectiveScale()
+        assert(line:IsVisible() and not sample.border.edges[2]:IsVisible())
+        assert(math.abs(line:GetHeight()-width*pixel)<.0001)
     end
-    error(style.." is missing from the gallery")
 end
-
-local refreshes=0
-local refresh=T.Refresh
-T.Refresh=function(...) refreshes=refreshes+1; return refresh(...) end
-local slots={unpack(e.borderTiles)}
-local seen={}
-for page=1,math.ceil(#T.borderStyles/#slots) do
-    for i,tile in ipairs(e.borderTiles) do
-        assert(tile==slots[i],"Page changes should reuse gallery tiles")
-        if tile:IsVisible() then
-            assert(T.borderStyleLabels[tile.style] and not seen[tile.style])
-            seen[tile.style]=true
-        end
-    end
-    if not e.artworkNext.enabled then break end
-    click(e.artworkNext)
-end
-assert(not e.artworkNext.enabled)
-for _,style in ipairs(T.borderStyles) do assert(seen[style],style) end
-
-local tile=browse("Wildfire")
-local panel=TartarusDeckNativeBase
-local liveStyle=panel.border.style
-tile.scripts.OnEnter(tile)
-assert(sample("resting").style=="Wildfire" and sample("active").style=="Wildfire")
-assert(sample("resting").materialFinish=="Violet" and sample("active").originalColours)
-assert(T.GetBorderArtwork(nil,"resting")=="Simple" and T.GetBorderArtwork(nil,"active")=="Runic")
-assert(panel.border.style==liveStyle and refreshes==0,"Browsing must leave HUD panels alone")
-tile.scripts.OnLeave(tile)
-assert(sample("resting").style=="Simple" and sample("active").style=="Runic")
-click(tile)
-assert(T.GetBorderArtwork(nil,"resting")=="Wildfire" and T.GetBorderArtwork(nil,"active")=="Runic")
-click(e.galleryRoles.active)
-click(browse("Laurel"))
-assert(T.GetBorderArtwork(nil,"active")=="Laurel" and T.GetBorderArtwork(nil,"resting")=="Wildfire")
-
-local target=T.CapturePanelBorderTarget(panel)
-T.OpenPanelBorderArtwork(target)
-tile=e.borderTiles[1]
-tile.scripts.OnClick(tile,"LeftButton")
-assert(T.UsesSharedBorderStyles() and not T.GetBorderArtworkChoice(target.key,"resting")
-    and not T.GetBorderArtworkChoice(target.key,"active"))
-click(e.usePanelArtwork)
-click(e.galleryRoles.active)
-tile=browse("Bloom")
-click(tile)
-assert(T.GetBorderArtworkChoice(target.key,"active")=="Bloom" and T.GetBorderArtwork(nil,"active")=="Laurel")
-
-tile=browse("Paws")
-InCombatLockdown=function() return true end
-tile.scripts.OnClick(tile,"LeftButton")
-InCombatLockdown=function() return false end
-assert(T.GetBorderArtworkChoice(target.key,"active")=="Bloom")
-target.current=function() return false end
-tile.scripts.OnClick(tile,"LeftButton")
-assert(T.GetBorderArtworkChoice(target.key,"active")=="Bloom" and T.GetBorderArtwork(nil,"active")=="Laurel")
-print("Border gallery paging, hover previews, separate palettes, scoped choices and blocked writes passed.")
+click(e.borderModes.active)
+assert(e.borderRows.active.sample:IsVisible() and not e.borderRows.resting.sample:IsVisible())
+print("Style menus and previews cover every zone style, colour family and line width.")

@@ -387,14 +387,12 @@ function T.EditZone(index, operation, first, second)
             zone.name = T.ZoneName(zone).." copy"
         end
         -- WoW frames live for the session. Reuse a vacated frame identity for
-        -- a new zone and give the new zone its own placement and appearance.
+        -- a new zone and give the new zone its own placement.
         local n=1
         while ids["Zone"..n] do n=n+1 end
         zone.id = "Zone"..n
         local clusterKey = "Native"..zone.id
         if T.char.clusterLayout then T.char.clusterLayout[clusterKey] = nil end
-        if T.char.clusterBorders then T.char.clusterBorders[clusterKey] = nil end
-        if T.ClearPanelBorderPolicy then T.ClearPanelBorderPolicy(clusterKey) end
         if T.char.buttonEdits then T.ClearZoneButtonEdits(clusterKey) end
         selected = #list+1
         list[selected] = zone

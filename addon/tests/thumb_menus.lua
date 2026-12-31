@@ -26,7 +26,7 @@ local opened=false
 SettingsPanel={Open=function() opened=true end}
 local T=scene:Load()
 T.db.wow.thumbPanel=true
-T.Refresh(); T.OpenPanels(); scene:Click("Keybindings")
+T.Refresh(); T.OpenPanels(); scene:Click("Setup")
 local e,p=TartarusDeckEditor,T.db.wow
 local menu
 MenuUtil={CreateContextMenu=function(_,build)
@@ -39,8 +39,25 @@ MenuUtil={CreateContextMenu=function(_,build)
     build(nil,menu)
 end}
 local function click(b) assert(b:IsVisible() and b.enabled); b.scripts.OnClick(b,"LeftButton") end
-local function choose(b,name) click(b); assert(menu[name],name)() end
-local function selectControl(control,layer) click(e.layers[layer]); click(e.caps[control]) end
+local function setup()
+    if e.panelEditor.inspector:IsVisible() then scene:Click("Done",e.panelEditor.inspector) end
+    if T.char.editorTab~="Setup" then scene:Click("Setup") end
+    assert(e.dpad:IsVisible())
+end
+local function choose(b,name)
+    if b==e.dpad then setup() end
+    click(b); assert(menu[name],name)()
+end
+local function selectControl(control,layer)
+    setup()
+    click(e.otherKeys); click(e.layers[layer]); click(e.caps[control])
+    assert(not e.keyChooser:IsVisible() and e.panelEditor.inspector:IsVisible() and e.thumbMenu:IsVisible())
+end
+local function checkStickClick(visible)
+    click(e.otherKeys)
+    assert(e.keyChooser:IsVisible() and (not not e.caps.StickClick:IsVisible())==visible)
+    e.keyChooser:Hide()
+end
 local function search(title,picker)
     local field=picker.search
     field:SetText(title); field.scripts.OnTextChanged(field)
@@ -102,8 +119,9 @@ local other=panel.pages.Ctrl.mirrors[1]
 other.scripts.PostClick(other,"LeftButton",false)
 assert(runs[2]=="OPENCUSTOMBROWSER" and other.icon.texture==T.MenuIcon(nil,true))
 inCombat=false
+setup()
 b.scripts.OnMouseUp(b,"RightButton")
-assert(e.keyName:GetText()=="HyperShift" and e.chord:GetText():find("Shift"))
+assert(e.panelEditor.inspector:IsVisible() and e.keyName:GetText()=="HyperShift" and e.chord:GetText():find("Shift"))
 choose(e.thumbMenu,"Choose icon only…"); search("Extra journal",e.picker)
 assert(b.icon:GetAtlas()=="UI-Extra-Journal" and plan()["SHIFT-B"]=="TOGGLEFUTUREPANEL")
 choose(e.thumbMenu,"Use matching icon"); assert(not b.icon:GetAtlas() and not p.thumbIcons)
@@ -119,10 +137,12 @@ T.SetThumbIcon("wow","HyperShift","Shift",nil)
 
 -- The centre appears only when learned, in 4-way and 8-way, and can be independently modified.
 choose(e.dpad,"4-way D-pad")
-assert(not e.caps.StickClick:IsVisible() and #T.PadLayout(p)==4)
+checkStickClick(false); assert(#T.PadLayout(p)==4)
 choose(e.dpad,"Learn stick click…"); typeKey("Q")
 assert(e.capture:IsVisible() and not p.inputs.StickClick)
-typeKey("F12"); assert(not e.capture:IsVisible() and e.caps.StickClick:IsVisible() and #T.PadLayout(p)==5)
+typeKey("F12")
+assert(not e.capture:IsVisible() and not e.keyChooser:IsVisible() and #T.PadLayout(p)==5)
+checkStickClick(true)
 selectControl("StickClick","Base"); choose(e.thumbMenu,"Character")
 local pad=TartarusDeckNativePad
 assert(pad.pages.Base.cells[5].entry.key=="StickClick")
@@ -134,10 +154,10 @@ for _,layer in ipairs({"Shift","Ctrl","Alt"}) do
     assert(plan()[T.Chord(layer,"F12")]=="TOGGLEFUTUREPANEL")
 end
 choose(e.dpad,"8-way D-pad"); assert(#T.PadLayout(p)==9 and pad.pages.Base.cells[9].entry.key=="StickClick")
-choose(e.dpad,"Off"); assert(not e.caps.StickClick:IsVisible() and not plan().F12 and plan().F10=="TOGGLECHARACTER0")
+choose(e.dpad,"Off"); checkStickClick(false); assert(not plan().F12 and plan().F10=="TOGGLECHARACTER0")
 choose(e.dpad,"4-way D-pad"); assert(plan().F12=="TOGGLECHARACTER0" and plan()["CTRL-F12"]=="TOGGLEFUTUREPANEL")
 choose(e.dpad,"Disable stick click")
-assert(not p.inputs.StickClick and not e.caps.StickClick:IsVisible() and not plan()["ALT-F12"])
+checkStickClick(false); assert(not p.inputs.StickClick and not plan()["ALT-F12"])
 assert(not T.db.dpad.binds.Base.StickClick and not T.db.sweetie.binds.Base.HyperShift)
 print("Thumb menus on twelve chords, menu discovery and icons, optional stick click and its four layers passed.")
 

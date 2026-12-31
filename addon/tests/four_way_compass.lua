@@ -34,7 +34,7 @@ T.db.followSynapse=false
 S.Choose(true)
 assert(selected==7 and configs[12].comment=="TartarusDeckFourWay/on")
 T.char.stickCircle="corrected"; T.char.circleAtRest=nil
-S.SetCircleTheme("chevron"); S.SetCircleResponse("travel")
+S.SetCircleTheme("chevron")
 T.LayoutDirectionCircle(false)
 local panel=TartarusDeckStickCompass
 local face=panel.dial
@@ -44,10 +44,8 @@ local function expect(x,y,name)
     assert(face:IsVisible() and face.out.dot:IsVisible(),name)
     assert(math.abs(face.out.nx-x)<.001 and math.abs(face.out.ny-y)<.001,name)
     assert(face.out.name==name,face.out.name)
-    if S.CircleTheme().id=="chevron" then
-        local _,_,_,ox,oy=face.out.dot:GetPoint(1)
-        assert(ox*x+oy*y>0,"Travel must move the arrow toward its bearing")
-    end
+    local _,_,_,ox,oy=face.out.dot:GetPoint(1)
+    assert(ox*x+oy*y>0,"Travel must move the arrow toward its bearing")
 end
 local function idle() tick();assert(not face:IsVisible(),"hide at rest") end
 idle()
@@ -62,9 +60,9 @@ keys.RIGHT=nil;keys.UP=true
 for _,angle in ipairs({false,"42:-109"}) do
     TartarusDeckForwardRequest=angle or nil
     for _,mode in ipairs({"corrected","both"}) do
-        T.char.stickCircle=mode; S.SetCircleTheme("clean"); T.SyncDirectionCircle()
+        T.char.stickCircle=mode; S.SetCircleTheme("hairline"); T.SyncDirectionCircle()
         expect(0,1,"4-way input")
-        assert(face.raw.dot:IsVisible()==(mode=="both"))
+        assert(not face.raw and face.plate:IsShown())
         keys.UP=nil;idle();keys.UP=true
     end
 end
@@ -109,5 +107,5 @@ selected=7;devices[10]=out;reconcile()
 assert(selected==10)
 enabled=false;reconcile()
 assert(not S.ClaimsArrows("wow",T.db.wow))
-print("Chevron Travel, native arrows and hat, actual mapped/raw four-way, both faces, same-ID handoff and stale selection passed.")
+print("Chevron Travel, native arrows and hat, actual mapped/raw four-way, legacy layouts, same-ID handoff and stale selection passed.")
 

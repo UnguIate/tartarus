@@ -1,6 +1,6 @@
 local _, T = ...
 local editor
-local key, layer = 2, "Base"
+local chooserLayer = "Base"
 
 local function current()
     local id = T.char.active
@@ -22,6 +22,9 @@ end
 
 local function feedback(message)
     editor.status:SetText(message or "")
+    if message and message~="" and editor.panelEditor.inspector:IsVisible() then
+        editor.note:SetText(message)
+    end
 end
 
 local function catalog(includeAbilities)
@@ -51,12 +54,12 @@ local function catalog(includeAbilities)
     return items
 end
 
-local function modal(parent, w, h)
+local function modal(parent, w, h, level, dim)
     local shade = CreateFrame("Frame", nil, parent)
     shade:SetAllPoints()
-    shade:SetFrameLevel(parent:GetFrameLevel() + 20)
+    shade:SetFrameLevel(parent:GetFrameLevel() + (level or 20))
     shade:EnableMouse(true)
-    T.Fill(shade, "BACKGROUND", 0.02, 0.035, 0.05, 0.93)
+    T.Fill(shade, "BACKGROUND", 0.02, 0.035, 0.05, dim or 0.93)
     local panel = CreateFrame("Frame", nil, shade)
     panel:SetPoint("CENTER")
     panel:SetSize(w, h)
@@ -72,6 +75,7 @@ local function makePicker(e)
     local function storeBinding(command)
         local id,p=current()
         if not overlay:IsShown() or not p or id~=overlay.profileID or overlay.bindingScope~=bindingScope() then return end
+        if not e.panelEditor.inspector:CanEdit(selectedKey,selectedLayer) then overlay:Hide(); return end
         local reason=T.EditReason(id,p,selectedKey,selectedLayer)
         if reason then feedback(reason); return end
         local _,err=T.Change(T.KeyBindings(id,p)[selectedLayer],T.BindingKey(id,p,selectedKey),command)
@@ -181,13 +185,18 @@ local function makePicker(e)
     search:SetScript("OnTextChanged", filter)
     search:SetScript("OnEscapePressed", function() overlay:Hide() end)
     overlay:SetScript("OnShow", function(self)
-        self.profileID,selectedKey,selectedLayer=T.char.active,key,layer
+        self.profileID=T.char.active
+        if not self.onPick then
+            local inspector=e.panelEditor.inspector
+            selectedKey,selectedLayer=inspector.key,inspector.layer
+            if not inspector:CanEdit(selectedKey,selectedLayer) then self:Hide(); return end
+        end
         self.bindingScope=bindingScope()
         self.items = self.menuOnly and T.MenuChoices(false) or catalog(self.onPick or T.char.specBindingsEnabled)
         scope:SetShown(not not self.menuOnly and not self.iconMenu)
         scope.label:SetText("All bindings")
         local group = not self.caption and T.char.specBindingsEnabled and T.SpecBindingLabel()
-        self.title:SetText(self.caption or (T.KeyName(key) .. "   /   " .. T.layerNames[layer] .. (group and "   /   "..group or "")))
+        self.title:SetText(self.caption or (T.KeyName(selectedKey) .. "   /   " .. T.layerNames[selectedLayer] .. (group and "   /   "..group or "")))
         preset:SetShown(not self.onPick)
         ordinary:SetShown(not self.onPick)
         search:SetText("")
@@ -215,10 +224,14 @@ local function makeCapture(e)
     overlay.title = T.Text(panel, "GameFontNormalLarge", "", 16, 15)
     local help = wrapped(panel, "GameFontHighlight", 16, 48, 408)
     local result = wrapped(panel, "GameFontNormalSmall", 16, 94, 406)
-    local profileID,position,requested
+    local profileID,position,owner,bank,scope
+    local function valid()
+        return overlay:IsShown() and profileID==T.char.active and not InCombatLockdown()
+            and scope==bindingScope() and (owner and owner:CanEdit(position,bank)
+                or not owner and T.char.editorTab=="Setup" and e.bindingSource=="Setup")
+    end
     local function accept(input)
-        if profileID~=T.char.active then overlay:Hide(); return end
-        if InCombatLockdown() then overlay:Hide(); return end
+        if not valid() then overlay:Hide(); return end
         if input == "ESCAPE" then overlay:Hide(); return end
         if T.modifiers[input] then return end
         if IsShiftKeyDown() or IsControlKeyDown() or IsAltKeyDown() then
@@ -227,7 +240,6 @@ local function makeCapture(e)
         end
         local ok, err = T.Learn(position, input)
         if ok then
-            key=position
             overlay:Hide()
             T.UpdateEditor()
             feedback(T.KeyName(position) .. " sends " .. T.Short(input) .. ".")
@@ -246,7 +258,7 @@ local function makeCapture(e)
         elseif button == "MiddleButton" then accept("BUTTON3") end
     end)
     T.Control(panel, "Restore profile input", 16, 125, 166, 24, function()
-        if profileID~=T.char.active then overlay:Hide(); return end
+        if not valid() then overlay:Hide(); return end
         local _, p = current()
         local ok, err = T.Change(T.PadInputMap(p,position) or p.inputs, position, nil)
         if ok then overlay:Hide(); feedback(T.KeyName(position) .. " now uses its preset input.")
@@ -254,17 +266,16 @@ local function makeCapture(e)
     end)
     T.Control(panel, "Cancel", 342, 125, 82, 24, function() overlay:Hide() end)
     overlay:SetScript("OnShow", function(self)
-        profileID,position=T.char.active,requested or key
-        requested=nil
         self.title:SetText("Learn input   /   " .. T.KeyName(position))
         help:SetText(position=="StickClick" and "Press the key assigned to stick click in Synapse. You can type it on your keyboard or press the stick."
             or T.thumbNames[position]
             and "Press the thumb button by itself. If it controls a Synapse function, give it an unused keystroke in Synapse first."
-            or "Press the physical control by itself. For a modifier position, first assign an ordinary key in Synapse.")
+            or "Press the key by itself, without holding a modifier.")
         result:SetText("")
     end)
-    function overlay:Start(control)
-        requested=control
+    function overlay:Start(control,inspector)
+        if InCombatLockdown() or self:IsShown() then return end
+        profileID,position,owner,bank,scope=T.char.active,control,inspector,inspector and inspector.layer,bindingScope()
         self:Show()
     end
     return overlay
@@ -321,7 +332,7 @@ local function makeMouseCapture(e)
         target:SetScript("OnMouseWheel", function(_, delta) record(delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end)
     end
     function overlay:Start(mode, presetChord)
-        local index = e.guideMouseIndex
+        local index = e.selectedMouseIndex
         local _, command, context = T.MouseBindings(index)
         local _, _, _, layer, number = T.MouseSlot(index, T.char.mouseColumns)
         self.mode, self.index, self.command, self.context = mode, index, command, context
@@ -350,8 +361,7 @@ local function inspect(b,location)
     if not p then return end
     GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
     GameTooltip:AddLine(T.KeyName(b.key), 0.48, 0.93, 0.75)
-    local finger = T.FingerFor(p, b.key)
-    if finger then GameTooltip:AddLine("Finger guide · "..finger, unpack(T.fingerColors[finger])) end
+    local layer=chooserLayer
     local input = T.Input(id, p, b.key)
     GameTooltip:AddLine(input and ("Sends "..T.Short(input)) or "Input not learned", 0.9, 0.93, 0.95)
     GameTooltip:AddLine(T.CommandName(T.Effective(id, p, b.key, layer)), 1, 1, 1)
@@ -363,9 +373,9 @@ end
 
 local function cap(e, id, x, y, w, h)
     local b = T.Control(e.diagram, "", x, y, w, h, function()
-        key = id
-        feedback("")
-        T.UpdateEditor()
+        if not e.keyChooser:IsVisible() or InCombatLockdown() then return end
+        e.keyChooser:Hide()
+        e.panelEditor.inspector:StartKey(id,chooserLayer)
     end)
     b.key = id
     b.squareKeyArt = true
@@ -373,7 +383,7 @@ local function cap(e, id, x, y, w, h)
     b.texture:SetPoint("TOPLEFT", 1, -1)
     b.texture:SetPoint("BOTTOMRIGHT", -1, 1)
     b.texture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    b.texture:SetAlpha(0.36)
+    b.texture:SetAlpha(0.55)
     local name = T.padMarks[id] or tostring(id)
     b.number = T.Text(b, T.thumbNames[id] and "GameFontHighlightSmall" or "NumberFontNormalSmall", name, 4, 3)
     b.label:ClearAllPoints()
@@ -385,8 +395,7 @@ local function cap(e, id, x, y, w, h)
         b.label:SetWordWrap(false)
     end
     b:SetScript("OnEnter",function(self)
-        if T.char.editorTab=="Keybindings" then T.StartBindingLocator(self,"Keypad",self.key,layer,inspect)
-        else inspect(self) end
+        T.StartBindingLocator(self,"Keypad",self.key,chooserLayer,inspect)
     end)
     b:SetScript("OnLeave",function(self) T.StopBindingLocator(self); GameTooltip:Hide() end)
     e.caps[id] = b
@@ -429,20 +438,61 @@ local function menuButton(parent, text, x, y, w, click)
     return b
 end
 
-local tabNames = {"Panels", "Keybindings", "Appearance", "Finger guides", "Compass", "Layouts"}
-local movementNames = {Stick="Analogue stick", WASD="WASD", ESDF="ESDF"}
-local function makeKeypad(e)
-    e.diagram = CreateFrame("Frame", nil, e)
-    e.diagram:SetPoint("TOPLEFT", 20, -169)
-    e.diagram:SetSize(625, 270)
-    dragSurface(e.diagram)
-    T.Text(e.diagram, "GameFontNormal", "Keypad", 0, 4)
-    e.modifierNames=T.Control(e.diagram,"Modifier names",151,0,169,23,function()
-        local _,p=current()
-        if p and not InCombatLockdown() then p.showModifierNames=not p.showModifierNames or nil; T.Refresh() end
+-- Both entry points use the same modes. Keep the menu owner visible until
+-- a choice is made, then close the minimap picker outside combat.
+function T.MakeTrainingButton(parent,x,y,width,picker)
+    local train=menuButton(parent,"Training",x,y,width,function(button)
+        if InCombatLockdown() then return end
+        local function start(mode)
+            if InCombatLockdown() or not button:IsVisible() then return end
+            if picker then picker:Hide() end
+            T.StartTraining(mode)
+        end
+        T.ContextMenu(button,function(_,menu)
+            menu:CreateButton("Highlight only",function() start("panels") end)
+            menu:CreateButton("Guided",function() start() end)
+            menu:CreateButton("Hard",function() start("hard") end)
+        end)
     end)
-    T.Text(e.diagram, "GameFontNormal", "Thumb buttons", 342, 4)
-    T.Text(e.diagram, "GameFontNormal", "D-pad", 478, 4)
+    train:SetScript("OnEnter",function(self)
+        GameTooltip:SetOwner(self,"ANCHOR_BOTTOM")
+        GameTooltip:AddLine("Training")
+        GameTooltip:AddLine("Highlight only lights up a panel ability. Press its binding or click the tile.",1,1,1,true)
+        GameTooltip:AddLine("Guided shows the spell and key together.",1,1,1,true)
+        GameTooltip:AddLine(("Hard reveals the key after a miss or %d seconds."):format(T.trainingHintDelay),1,1,1,true)
+        GameTooltip:AddLine("Practise outside combat. Press Esc to stop.",.44,.96,.74,true)
+        GameTooltip:Show()
+    end)
+    return train
+end
+
+local tabNames = {"Panels", "Appearance", "Compass", "Layouts", "Setup"}
+local movementNames = {Stick="Analogue stick", WASD="WASD", ESDF="ESDF"}
+-- Controls outside the selected panel are available on demand in Setup.
+local function makeKeyChooser(e)
+    local shade,panel=modal(e,660,336,10,.75)
+    e.keyChooser=shade
+    T.Text(panel,"GameFontNormalLarge","Other keys",18,19)
+    local done=T.Control(panel,"Done",0,0,72,28,function() shade:Hide() end)
+    done:ClearAllPoints(); done:SetPoint("TOPRIGHT",-14,-12)
+    e.layers={}
+    for i,bank in ipairs(T.layers) do
+        local choice=bank
+        e.layers[choice]=T.Control(panel,T.layerNames[choice],126+(i-1)*71,12,66,28,function()
+            chooserLayer=choice
+            T.UpdateEditor()
+        end)
+    end
+    shade:EnableKeyboard(true)
+    shade:SetPropagateKeyboardInput(false)
+    shade:SetScript("OnKeyDown",function(self,input) if input=="ESCAPE" then self:Hide() end end)
+    shade:SetScript("OnHide",function() T.StopBindingLocator() end)
+    e.diagram = CreateFrame("Frame", nil, panel)
+    e.diagram:SetPoint("TOPLEFT",18,-62)
+    e.diagram:SetSize(625,260)
+    e.keypadTitle = T.Text(e.diagram, "GameFontNormal", "Keypad", 0, 4)
+    e.thumbTitle = T.Text(e.diagram, "GameFontNormal", "Thumb buttons", 342, 4)
+    e.padTitle = T.Text(e.diagram, "GameFontNormal", "D-pad", 478, 4)
     e.caps = {}
     local xs = {0, 66, 118, 170, 222, 274}
     local widths = {61, 47, 47, 47, 47, 47}
@@ -487,8 +537,8 @@ local function inspectMouse(b,location,slot,occupied)
 end
 
 local function makeMouseGrid(e)
-    e.guideMouseIndex = 1
-    e.mouseDiagram = CreateFrame("Frame", nil, e)
+    e.selectedMouseIndex = 1
+    e.mouseDiagram = CreateFrame("Frame", nil, e.mouseBindings)
     e.mouseDiagram:SetPoint("TOPLEFT", 20, -169)
     e.mouseDiagram:SetSize(522, 247)
     T.Text(e.mouseDiagram, "GameFontNormal", "Mouse panel", 0, 4)
@@ -496,8 +546,8 @@ local function makeMouseGrid(e)
     for i=1,12 do
         local index = i
         local b = T.Control(e.mouseDiagram, "", 0, 0, 77, 31, function()
-            if e.guideMouseIndex ~= index then e.mouseSelectedKey = nil end
-            e.guideMouseIndex = index
+            if e.selectedMouseIndex ~= index then e.mouseSelectedKey = nil end
+            e.selectedMouseIndex = index
             feedback(""); T.UpdateEditor()
         end)
         b.icon = b:CreateTexture(nil,"ARTWORK")
@@ -510,7 +560,7 @@ local function makeMouseGrid(e)
         b.binding:SetWordWrap(false)
         b.mouseIndex=index
         b:HookScript("OnEnter",function(self)
-            if T.char.editorTab=="Keybindings" then T.StartBindingLocator(self,"Mouse",self.mouseIndex,nil,inspectMouse) end
+            T.StartBindingLocator(self,"Mouse",self.mouseIndex,nil,inspectMouse)
         end)
         b:HookScript("OnLeave",function(self) T.StopBindingLocator(self) end)
         e.mouseCaps[i] = b
@@ -540,10 +590,10 @@ local function openMouseLabels(button)
 end
 
 local function openFishingGear(e,button)
-    local index = e.guideMouseIndex
+    local index = e.selectedMouseIndex
     local target = T.MouseFishingTarget(index)
     local function selected()
-        return e.mouseDetails:IsVisible() and e.guideMouseIndex == index and T.char.active == target.profile
+        return e.mouseDetails:IsVisible() and e.selectedMouseIndex == index and T.char.active == target.profile
     end
     T.ContextMenu(button,function(_, menu)
         menu:CreateTitle("Fishing gear · "..e.mouseName)
@@ -560,7 +610,7 @@ local function openFishingGear(e,button)
                     found = true
                     picker:CreateButton(T.layerNames[mod].." "..row,function()
                         if not selected() then return end
-                        e.guideMouseIndex,e.mouseSelectedKey = choice,nil
+                        e.selectedMouseIndex,e.mouseSelectedKey = choice,nil
                         T.UpdateEditor()
                         feedback("Open Fishing gear to choose an action for "..e.mouseName..".")
                     end)
@@ -603,7 +653,7 @@ local function makeMouseDetails(e, page)
     T.Text(box, "GameFontNormalSmall", "Current bindings", 14, 104)
     e.mouseCurrent = menuButton(box, "", 14, 124, 290, function(button)
         T.ContextMenu(button, function(_, menu)
-            for _, chord in ipairs(T.MouseBindings(e.guideMouseIndex)) do
+            for _, chord in ipairs(T.MouseBindings(e.selectedMouseIndex)) do
                 menu:CreateRadio(T.MouseKeyName(chord), function(v) return e.mouseSelectedKey == v end,
                     function(v) e.mouseSelectedKey = v; T.UpdateEditor() end, chord)
             end
@@ -616,7 +666,7 @@ local function makeMouseDetails(e, page)
     e.mouseFishing = menuButton(box,"Fishing gear…",14,232,145,function(button) openFishingGear(e,button) end)
     e.mouseShiftClick = T.Control(box,"Bind Shift + wheel click…",166,232,180,29,function()
         if InCombatLockdown() then return end
-        local _,command,context = T.MouseBindings(e.guideMouseIndex)
+        local _,command,context = T.MouseBindings(e.selectedMouseIndex)
         local saved,override = T.MouseOwners("SHIFT-BUTTON3",context)
         if saved == command and (not override or override == command) then
             feedback("Shift + wheel click is already bound to this mouse slot.")
@@ -646,17 +696,42 @@ local function thumbPanelToggle(parent, x, y, width)
     return b
 end
 
-local function makeBindingPage(e, page)
-    e.bindingSource, e.bindingSources = "Keypad", {}
-    for i, id in ipairs({"Keypad","Mouse"}) do
-        local source = id
-        e.bindingSources[source] = T.Control(page, source, 20+(i-1)*84, 124, 78, 28, function()
-            e.bindingSource = source; feedback(""); T.UpdateEditor()
+local function makeSetupPage(e,page)
+    e.bindingSource,e.bindingSources="Setup",{}
+    for i,entry in ipairs({{"Setup","Keypad & stick"},{"Mouse","Mouse"}}) do
+        local source,label=unpack(entry)
+        e.bindingSources[source]=T.Control(page,label,20+(i-1)*167,118,159,32,function()
+            e.bindingSource=source
+            feedback("")
+            T.UpdateEditor()
         end)
     end
+    e.mouseBindings=CreateFrame("Frame",nil,page)
+    e.mouseBindings:SetAllPoints(page)
+    e.bindingSetup=CreateFrame("Frame",nil,page)
+    e.bindingSetup:SetAllPoints(page)
+    e.otherKeys=T.Control(e.bindingSetup,"Other keys…",847,118,173,32,function()
+        if InCombatLockdown() or not T.db[T.char.active] then return end
+        if not e.keyChooser then makeKeyChooser(e) end
+        e.keyChooser:Show()
+        T.UpdateEditor()
+    end)
+    e.otherKeys:HookScript("OnEnter",function(b)
+        GameTooltip:SetOwner(b,"ANCHOR_BOTTOM")
+        GameTooltip:SetText("Other keys")
+        GameTooltip:AddLine("Choose a key, thumb button or D-pad direction that isn't on your panels.",1,1,1,true)
+        GameTooltip:Show()
+    end)
+    makeMouseGrid(e)
+    page = e.mouseBindings
     makeMouseDetails(e, page)
-    e.manageMouseGroups=T.Control(page,"Manage groups…",202,124,180,28,function() T.OpenMouseGroupEditor() end)
-    e.mouseLabels=menuButton(page,"Mouse labels…",815,124,205,openMouseLabels)
+    e.moreTools = false
+    e.mouseTools = T.Control(page,"More tools",870,124,150,28,function()
+        e.moreTools = not e.moreTools
+        T.UpdateEditor()
+    end)
+    e.manageMouseGroups=T.Control(page,"Manage groups…",679,124,180,28,function() T.OpenMouseGroupEditor() end)
+    e.mouseLabels=menuButton(page,"Mouse labels…",463,124,205,openMouseLabels)
     e.mouseHint = wrapped(page, "GameFontHighlightSmall", 204, 470, 700)
     e.quickMouseBind = T.Control(page, "WoW Quick Keybind", 20, 469, 167, 29, function()
         if InCombatLockdown() then return end
@@ -664,18 +739,73 @@ local function makeBindingPage(e, page)
         if QuickKeybindFrame then e:Hide(); QuickKeybindFrame:Show()
         else feedback("Open Quick Keybind Mode in WoW's Keybindings options.") end
     end)
-    e.keypadBindings = CreateFrame("Frame", nil, page)
-    e.keypadBindings:SetAllPoints(page)
-    page = e.keypadBindings
-    T.Text(page, "GameFontHighlight", "Layer", 209, 133)
-    e.layers = {}
-    for i, value in ipairs(T.layers) do
-        local choice = value
-        e.layers[choice] = T.Control(page, T.layerNames[choice], 264+(i-1)*74, 124, 69, 28, function()
-            layer = choice; feedback(""); T.UpdateEditor()
+end
+
+local function makeThumbMenu(e)
+    local inspector=e.panelEditor.inspector
+    e.thumbMenu=menuButton(inspector.panel,"Menu action",250,12,137,function(button)
+        local id,p=current()
+        local control,mod,scope=inspector.key,inspector.layer,bindingScope()
+        local function valid()
+            return scope==bindingScope() and T.char.active==id and inspector:CanEdit(control,mod)
+        end
+        if not p or not valid() then return end
+        local function assign(choice)
+            if not valid() then return end
+            local ok,err=T.BindThumbMenu(id,control,mod,choice)
+            feedback(err or (ok and T.MenuTitle(choice).." assigned to "..T.KeyName(control).." · "..T.layerNames[mod].."."))
+        end
+        local function pick(iconOnly)
+            if not valid() then return end
+            local title=(iconOnly and "Menu icon" or "Menu action").."  /  "..T.KeyName(control).."  /  "..T.layerNames[mod]
+            e.picker:Menus(title,iconOnly,iconOnly and function(choice) if valid() then T.SetThumbIcon(id,control,mod,choice) end end or assign)
+        end
+        T.ContextMenu(button,function(_,menu)
+            menu:CreateTitle(T.KeyName(control).." · "..T.layerNames[mod])
+            if control=="StickClick" and not T.KeypadControlEnabled(p,control,mod) then
+                menu:CreateButton("Enable "..T.layerNames[mod].." on this D-pad",function()
+                    if valid() then changeProfileOption(p,p.padLayers,mod,true) end
+                end)
+                return
+            end
+            menu:CreateButton("Browse all WoW menus…",function() pick(false) end)
+            for _,choice in ipairs(T.thumbDefaults) do
+                local command=choice
+                menu:CreateButton(T.MenuTitle(command),function() assign(command) end)
+            end
+            menu:CreateButton("Use WoW binding",function()
+                if valid() then
+                    local ok,err=T.BindThumbMenu(id,control,mod,false)
+                    feedback(err or (ok and "Using the saved WoW binding on this layer."))
+                end
+            end)
+            menu:CreateDivider()
+            menu:CreateButton("Choose icon only…",function() pick(true) end)
+            menu:CreateButton("Use matching icon",function() if valid() then T.SetThumbIcon(id,control,mod,nil) end end)
+            if T.thumbNames[control] and mod=="Base" then
+                menu:CreateDivider()
+                menu:CreateButton("Set HS to Bags, KM to Character, PF to Quest Log",function()
+                    if not valid() then return end
+                    local ok,err=T.BindThumbMenu(id,nil,"Base")
+                    feedback(err or (ok and "Native thumb menus assigned. Use Learn input for any unlearned button."))
+                end)
+            end
         end)
-    end
-    e.specBindings = T.Control(page, "", 724, 124, 296, 28, function()
+    end)
+end
+
+local function makeBindingSetup(e)
+    local movement = card(e.bindingSetup,20,169,491,310)
+    local options = card(e.bindingSetup,523,169,497,310)
+    T.Text(movement,"GameFontNormalLarge","Stick and D-pad",16,16)
+    T.Text(options,"GameFontNormalLarge","Keypad options",16,16)
+    T.Text(movement,"GameFontHighlightSmall","Match the movement keys in your Synapse profile.",16,91)
+    T.Text(movement,"GameFontHighlightSmall","Enable direction bindings or learn a stick click.",16,174)
+    e.padHint = T.Text(movement,"GameFontHighlightSmall","Choose which modifiers change direction bindings.",16,257)
+    T.Text(options,"GameFontHighlightSmall","Switch bindings automatically when you change talents.",16,91)
+    T.Text(options,"GameFontHighlightSmall","Show the three thumb buttons on their own panel.",16,174)
+    T.Text(options,"GameFontHighlightSmall","Show names like Shift and Ctrl on the keys that send them.",16,257)
+    e.specBindings = T.Control(options, "", 16, 52, 465, 29, function()
         local ok,err=T.SetSpecBindingsEnabled(not T.char.specBindingsEnabled)
         feedback(not ok and err)
     end)
@@ -690,66 +820,11 @@ local function makeBindingPage(e, page)
         GameTooltip:Show()
     end)
     e.specBindings:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    local details = card(page, 660, 169, 360, 274)
-    e.keyName = T.Text(details, "GameFontNormalLarge", "", 14, 12)
-    e.snap = T.Control(details, "Snap Flex…", 240, 7, 105, 27, function() T.OpenSnapEditor(key, layer) end)
-    e.thumbMenu=menuButton(details,"Menu action",213,7,133,function(button)
-        local id,p=current()
-        if not p or InCombatLockdown() then return end
-        local control,mod,scope=key,layer,bindingScope()
-        local function assign(choice)
-            if scope~=bindingScope() then return end
-            local ok,err=T.BindThumbMenu(id,control,mod,choice)
-            feedback(err or (ok and T.MenuTitle(choice).." assigned to "..T.KeyName(control).." · "..T.layerNames[mod].."."))
-        end
-        local function pick(iconOnly)
-            local title=(iconOnly and "Menu icon" or "Menu action").."  /  "..T.KeyName(control).."  /  "..T.layerNames[mod]
-            e.picker:Menus(title,iconOnly,iconOnly and function(choice) T.SetThumbIcon(id,control,mod,choice) end or assign)
-        end
-        T.ContextMenu(button,function(_,menu)
-            menu:CreateTitle(T.KeyName(control).." · "..T.layerNames[mod])
-            if control=="StickClick" and not T.KeypadControlEnabled(p,control,mod) then
-                menu:CreateButton("Enable "..T.layerNames[mod].." on this D-pad",function()
-                    changeProfileOption(p,p.padLayers,mod,true)
-                end)
-                return
-            end
-            menu:CreateButton("Browse all WoW menus…",function() pick(false) end)
-            for _,choice in ipairs(T.thumbDefaults) do
-                local command=choice
-                menu:CreateButton(T.MenuTitle(command),function() assign(command) end)
-            end
-            menu:CreateButton("Use WoW binding",function()
-                if scope==bindingScope() then
-                    local ok,err=T.BindThumbMenu(id,control,mod,false)
-                    feedback(err or (ok and "Using the saved WoW binding on this layer."))
-                end
-            end)
-            menu:CreateDivider()
-            menu:CreateButton("Choose icon only…",function() pick(true) end)
-            menu:CreateButton("Use matching icon",function() T.SetThumbIcon(id,control,mod,nil) end)
-            if T.thumbNames[control] and mod=="Base" then
-                menu:CreateDivider()
-                menu:CreateButton("Set HS to Bags, KM to Character, PF to Quest Log",function()
-                    if scope~=bindingScope() then return end
-                    local ok,err=T.BindThumbMenu(id,nil,"Base")
-                    feedback(err or (ok and "Native thumb menus assigned. Use Learn input for any unlearned button."))
-                end)
-            end
-        end)
+    e.modifierNames=T.Control(options,"Modifier names",16,218,465,29,function()
+        local _,p=current()
+        if p and not InCombatLockdown() then p.showModifierNames=not p.showModifierNames or nil; T.Refresh() end
     end)
-    e.chord = T.Text(details, "GameFontHighlightSmall", "", 14, 40)
-    e.action = wrapped(details, "GameFontHighlight", 14, 73, 331)
-    e.detail = wrapped(details, "GameFontNormalSmall", 14, 98, 331)
-    e.note = wrapped(details, "GameFontHighlightSmall", 14, 127, 331)
-    e.watch = T.Control(details, "", 14, 189, 332, 27, function()
-        local _, p = current()
-        if p then T.ToggleWatch(p, key, layer) end
-    end)
-    e.placeWatch = T.Control(details,"Place reminders",224,189,122,27,function() T.ToggleArrangement(true) end)
-    e.assign = T.Control(details, "Choose binding", 14, 226, 161, 31, function() e.picker:Show() end)
-    e.learn = T.Control(details, "Learn input", 184, 226, 162, 31, function() e.capture:Show() end)
-    e.move = menuButton(page, "", 20, 469, 239, function(button)
+    e.move = menuButton(movement, "", 16, 52, 459, function(button)
         local _, p = current()
         if not p then return end
         T.ContextMenu(button, function(_, menu)
@@ -759,7 +834,7 @@ local function makeBindingPage(e, page)
             end
         end)
     end)
-    e.dpad = menuButton(page,"",273,469,239,function(button)
+    e.dpad = menuButton(movement,"",16,135,459,function(button)
         local _,p=current()
         if not p then return end
         T.ContextMenu(button,function(_,menu)
@@ -783,8 +858,8 @@ local function makeBindingPage(e, page)
             end
         end)
     end)
-    e.keypadThumbPanel = thumbPanelToggle(page,779,469,241)
-    e.padLayers = menuButton(page, "D-pad modifiers", 526, 469, 239, function(button)
+    e.keypadThumbPanel = thumbPanelToggle(options,16,135,465)
+    e.padLayers = menuButton(movement, "D-pad modifiers", 16, 218, 459, function(button)
         local _, p = current()
         if not p or not p.pad then return end
         T.ContextMenu(button, function(_, menu)
@@ -904,43 +979,6 @@ local function makeAppearancePage(e, page)
     end)
 end
 
-local function makeFingerPage(e, page)
-    e.guideSource = "Keypad"
-    e.sources = {}
-    for i, id in ipairs({"Keypad","Mouse"}) do
-        local source = id
-        e.sources[id] = T.Control(page, id, 20+(i-1)*84, 124, 78, 28, function()
-            e.guideSource = source; T.UpdateEditor()
-        end)
-    end
-    T.Text(page, "GameFontHighlightSmall", "Choose a key and a finger to colour its button rim.", 206, 133)
-    e.showFingers = T.Control(page, "", 801, 124, 219, 29, function()
-        local _, p = current()
-        if p and not InCombatLockdown() then p.showFingers = p.showFingers == false; T.Refresh() end
-    end)
-    local box = card(page, 660, 169, 360, 274)
-    e.guideTitle = T.Text(box, "GameFontNormalLarge", "", 14, 14)
-    e.guideAssignment = T.Text(box, "GameFontHighlight", "", 14, 46)
-    e.fingerChoices = {}
-    local choices = {unpack(T.fingers)}
-    choices[#choices+1] = "Unassigned"
-    for i,name in ipairs(choices) do
-        local finger = name
-        local b = T.Control(box,name,14+((i-1)%2)*149,88+math.floor((i-1)/2)*44,141,34,function()
-            local _, p = current()
-            local physical = e.guideSource == "Mouse" and "Mouse"..e.guideMouseIndex or key
-            T.SetFinger(p, physical, finger ~= "Unassigned" and finger or nil)
-        end)
-        local c = T.fingerColors[name]
-        if c then
-            local swatch = b:CreateTexture(nil, "ARTWORK")
-            swatch:SetColorTexture(c[1],c[2],c[3],0.95)
-            swatch:SetSize(10,10); swatch:SetPoint("LEFT",11,0)
-        end
-        e.fingerChoices[name] = b
-    end
-end
-
 local function makeEditor()
     local e = CreateFrame("Frame", "TartarusDeckEditor", UIParent)
     e:SetSize(1040, 565)
@@ -990,6 +1028,7 @@ local function makeEditor()
     icon:SetPoint("TOPLEFT",20,-13)
     icon:SetTexture("Interface\\AddOns\\TartarusDeck\\MinimapIcon")
     T.Text(e, "GameFontNormalHuge", "Tartarus Deck", 62, 16)
+    T.MakeTrainingButton(e,270,16,120)
     local close = CreateFrame("Button", nil, e, "UIPanelCloseButton")
     close:SetSize(32,32)
     close:SetPoint("TOPRIGHT", -4, -5)
@@ -1021,7 +1060,7 @@ local function makeEditor()
         local page = CreateFrame("Frame", nil, e)
         page:SetAllPoints(e)
         e.pages[name] = page
-        local b = T.Control(e,name,20+(i-1)*136,66,128,32,function()
+        local b = T.Control(e,name,20+(i-1)*165,66,157,32,function()
             T.char.editorTab = tab; feedback(""); T.UpdateEditor()
         end)
         b.line = b:CreateTexture(nil,"OVERLAY")
@@ -1033,21 +1072,35 @@ local function makeEditor()
     divider:SetColorTexture(0.21,0.29,0.32)
     divider:SetPoint("TOPLEFT",20,-105); divider:SetPoint("TOPRIGHT",-20,-105); divider:SetHeight(1)
     e.arrange=T.Control(e,"Arrange panels",854,66,166,32,function() T.ToggleArrangement(true) end)
-    makeKeypad(e)
-    makeMouseGrid(e)
-    makeBindingPage(e,e.pages.Keybindings)
+    makeSetupPage(e,e.pages.Setup)
+    makeBindingSetup(e)
     e.panelEditor = T.MakePanelEditor(e,e.pages.Panels,card,modal,menuButton)
+    makeThumbMenu(e)
     makeAppearancePage(e,e.pages.Appearance)
     e.library = T.MakeLayoutLibrary(e.pages.Layouts,card,menuButton)
     T.MakeCompassPage(e,e.pages.Compass,card,menuButton)
-    makeFingerPage(e,e.pages["Finger guides"])
     e.status = wrapped(e, "GameFontNormalSmall", 20, 533, 1000)
     e.picker, e.capture = makePicker(e), makeCapture(e)
     e.mouseCapture = makeMouseCapture(e)
+    -- Only the topmost dialog handles Escape or typed input.
+    local inspector=e.panelEditor.inspector
+    local function onChild(dialog)
+        dialog:HookScript("OnShow",function() inspector:EnableKeyboard(false) end)
+        dialog:HookScript("OnHide",function() inspector:EnableKeyboard(true) end)
+    end
+    onChild(e.picker); onChild(e.capture)
+    e.wireKeyDialog=onChild
+    inspector:HookScript("OnHide",function()
+        e.picker:Hide()
+        e.capture:Hide()
+        if e.snapEditor then e.snapEditor:Hide() end
+        inspector:EnableKeyboard(true)
+    end)
     e:SetScript("OnHide", function()
         T.StopBindingLocator()
         if e.dragging then e:EndWindowDrag() end
         e.capture:Hide(); e.picker:Hide(); e.mouseCapture:Hide()
+        if e.keyChooser then e.keyChooser:Hide() end
         if e.groupEditor then e.groupEditor:Hide() end
         e.panelEditor.picker:Hide()
         e.panelEditor.inspector:Hide()
@@ -1062,7 +1115,7 @@ end
 
 function T.RefreshEquipmentDetail()
     if not editor or not editor.mouseDetails:IsVisible() then return end
-    local slot = T.Slot(select(3,T.MouseSlot(editor.guideMouseIndex,T.char.mouseColumns)))
+    local slot = T.Slot(select(3,T.MouseSlot(editor.selectedMouseIndex,T.char.mouseColumns)))
     local equipped,name = T.EquipmentState(slot)
     local action = T.MouseActionDescription(slot)
     if name and action == "Equipment set" then action = action.." · "..name end
@@ -1070,73 +1123,62 @@ function T.RefreshEquipmentDetail()
     editor.mouseAction:SetText(action)
 end
 
-local function updateMouseGrid(e, p, binding)
+local function updateMouseGrid(e, p)
     local positions = T.MouseDiagramPositions(T.char.active,T.char.mouseColumns)
-    local width, height = 77, 31
-    if binding then
-        local columns = T.char.mouseColumns
-        local rows = 12/columns
-        width = math.min(112, math.floor((518-(columns-1)*7)/columns))
-        height = math.min(62, math.floor((213-(rows-1)*4)/rows))
-    end
+    local columns = T.char.mouseColumns
+    local rows = 12/columns
+    local width = math.min(112, math.floor((518-(columns-1)*7)/columns))
+    local height = math.min(62, math.floor((213-(rows-1)*4)/rows))
+    e.mouseTools.label:SetText(e.moreTools and "Fewer tools" or "More tools")
+    e.mouseLabels:SetShown(e.moreTools)
+    e.mouseFishing:SetShown(e.moreTools)
+    e.mouseShiftClick:SetShown(e.moreTools)
+    e.quickMouseBind:SetShown(e.moreTools)
+    e.mouseHint:ClearAllPoints()
+    e.mouseHint:SetPoint("TOPLEFT", e.mouseBindings, "TOPLEFT", e.moreTools and 204 or 20, -478)
     for i,b in ipairs(e.mouseCaps) do
         local _, _, command, layer, number = T.MouseSlot(i, T.char.mouseColumns)
         local col, row = positions[i].col, positions[i].row
         local name = T.layerNames[layer].." "..number
-        local selected = i == e.guideMouseIndex
+        local selected = i == e.selectedMouseIndex
         b:SetSize(width, height)
         b:ClearAllPoints(); b:SetPoint("TOPLEFT",e.mouseDiagram,"TOPLEFT",col*(width+7),-30-row*(height+4))
         b.binding:SetWidth(width-6)
         b.label:SetText(name)
         b.label:ClearAllPoints()
-        if binding then b.label:SetPoint("TOP", 0, -2) else b.label:SetPoint("CENTER") end
+        b.label:SetPoint("TOP", 0, -2)
         local slot = T.Slot(command)
-        b.icon:SetTexture(slot and C_ActionBar.GetActionTexture(slot))
+        T.SetDeckIcon(b.icon,slot and C_ActionBar.GetActionTexture(slot))
         T.PaintEquipmentIndicator(b,slot,command)
         T.Mark(b,selected)
-        T.DrawFingerGuide(b,p,"Mouse"..i)
-        b.label:SetShown(not binding or not T.char.hideMouseDiagramLabels)
-        b.binding:SetShown(binding and not T.char.hideMouseDiagramLabels)
-        if selected then e.mouseName = "Mouse · "..name end
-        if binding then
-            local keys, _, context = T.MouseBindings(i)
-            b.binding:SetText(keys[1] and T.MouseKeyName(keys[1],true) or "—")
-            if selected then
-                local selectedKey = keys[1]
-                for _,chord in ipairs(keys) do if chord == e.mouseSelectedKey then selectedKey = chord; break end end
-                e.mouseSelectedKey = selectedKey
-                e.mouseTitle:SetText(e.mouseName)
-                e.mouseSlot:SetText(T.CommandName(command))
-                T.RefreshEquipmentDetail()
-                T.Mark(e.mouseFishing,false,not InCombatLockdown())
-                T.Mark(e.mouseShiftClick,false,not InCombatLockdown())
-                e.mouseCurrent.label:SetText(selectedKey and T.MouseKeyName(selectedKey) or "Click only · no key bound")
-                T.Mark(e.mouseCurrent, false, selectedKey ~= nil)
-                T.Mark(e.mouseChange, false, selectedKey ~= nil)
-                T.Mark(e.mouseRemove, false, selectedKey ~= nil)
-                e.mouseScope:SetText(GetCurrentBindingSet() == Enum.BindingSet.Character and "Saved to this character’s WoW bindings." or "Saved to your account’s WoW bindings.")
-                local override = selectedKey and select(2, T.MouseOwners(selectedKey, context))
-                if override and override ~= command then
-                    e.mouseHint:SetText(T.MouseKeyName(selectedKey).." currently activates "..T.CommandName(override).." through a binding override.")
-                else
-                    e.mouseHint:SetText("Hover over a slot to find it on your panels. Choose Manage groups to move several mouse buttons together.")
-                end
+        T.StyleButtonFace(b,p,"Mouse"..i)
+        b.label:SetShown(not T.char.hideMouseDiagramLabels)
+        b.binding:SetShown(not T.char.hideMouseDiagramLabels)
+        local keys, _, context = T.MouseBindings(i)
+        b.binding:SetText(keys[1] and T.MouseKeyName(keys[1],true) or "—")
+        if selected then
+            e.mouseName = "Mouse · "..name
+            local selectedKey = keys[1]
+            for _,chord in ipairs(keys) do if chord == e.mouseSelectedKey then selectedKey = chord; break end end
+            e.mouseSelectedKey = selectedKey
+            e.mouseTitle:SetText(e.mouseName)
+            e.mouseSlot:SetText(T.CommandName(command))
+            T.RefreshEquipmentDetail()
+            T.Mark(e.mouseFishing,false,not InCombatLockdown())
+            T.Mark(e.mouseShiftClick,false,not InCombatLockdown())
+            e.mouseCurrent.label:SetText(selectedKey and T.MouseKeyName(selectedKey) or "Click only · no key bound")
+            T.Mark(e.mouseCurrent, false, selectedKey ~= nil)
+            T.Mark(e.mouseChange, false, selectedKey ~= nil)
+            T.Mark(e.mouseRemove, false, selectedKey ~= nil)
+            e.mouseScope:SetText(GetCurrentBindingSet() == Enum.BindingSet.Character and "Saved to this character’s WoW bindings." or "Saved to your account’s WoW bindings.")
+            local override = selectedKey and select(2, T.MouseOwners(selectedKey, context))
+            if override and override ~= command then
+                e.mouseHint:SetText(T.MouseKeyName(selectedKey).." currently activates "..T.CommandName(override).." through a binding override.")
+            else
+                e.mouseHint:SetText("Hover over a slot to find it on your panels. Choose Manage groups to move several mouse buttons together.")
             end
         end
     end
-end
-
-local function updateFingerPage(e, p)
-    local mouse = e.guideSource == "Mouse"
-    for source,b in pairs(e.sources) do T.Mark(b, e.guideSource == source) end
-    local physical = mouse and "Mouse"..e.guideMouseIndex or key
-    local title = mouse and e.mouseName or T.KeyName(key)
-    local finger = T.FingerFor(p,physical)
-    e.guideTitle:SetText(p and title or "Profiles off")
-    e.guideAssignment:SetText(p and (finger or "Unassigned") or "Select a profile to assign fingers.")
-    e.showFingers.label:SetText("Finger borders · "..(p and p.showFingers ~= false and "On" or "Off"))
-    T.Mark(e.showFingers,p and p.showFingers ~= false,p ~= nil)
-    for name,b in pairs(e.fingerChoices) do T.Mark(b,p and name == (finger or "Unassigned"),p ~= nil) end
 end
 
 function T.UpdateSynapseStatus()
@@ -1176,6 +1218,54 @@ local function updateAppearancePage(e,p)
     T.Mark(e.mouseGroups,false,T.CanArrangeMouseGroups())
 end
 
+local function updateKeyChooser(e,id,p)
+    local layer=chooserLayer
+    e.keyChooser.panel:SetWidth(p.pad and 660 or 500)
+    e.diagram:SetWidth(p.pad and 625 or 459)
+    e.padTitle:SetShown(not not p.pad)
+    e.stickText:SetShown(not not p.pad)
+    for pos, b in pairs(e.caps) do
+        local available = p and T.KeypadControlEnabled(p, pos)
+        b:SetShown(not T.IsDpadControl(pos) or not not available)
+        local input = p and T.Input(id, p, pos)
+        local legend = T.KeypadLegend(p, pos, layer, input, true)
+        b.label:SetText(available and (legend or (input and T.Short(input)) or "—") or "")
+        if type(pos)=="string" then
+            b.number:SetShown(not T.thumbNames[pos] and (not available or not p or p.keyLabels~="physical"))
+            if available and not input and p.keyLabels~="physical" then b.label:SetText("—") end
+        else b.number:SetShown(not available) end
+        local cmd = available and T.FaceCommand(id, p, pos, layer)
+        T.SetFaceTexture(b.texture,T.FaceInfo(cmd),cmd)
+        b.number:SetTextColor(unpack(T.accent[layer]))
+        T.Mark(b, false, not not available)
+        T.StyleButtonFace(b, p, pos, b.texture)
+    end
+    if p.pad then
+        e.stickText:SetText(p.padWays==8 and "Teach each diagonal a distinct Synapse key with Learn input."
+            or "Select a direction to bind it. Learn stick click in Setup.")
+    end
+    for value, b in pairs(e.layers) do T.Mark(b, layer == value, p ~= nil) end
+end
+
+local function updateBindingSetup(e,p,scope)
+    T.Mark(e.otherKeys,false,p~=nil)
+    e.specBindings.label:SetText("Spec bindings · " .. scope)
+    T.Mark(e.specBindings, T.char.specBindingsEnabled, p ~= nil)
+    e.modifierNames.label:SetText(p and p.showModifierNames and "Modifier names · On" or "Modifier names · Off")
+    T.Mark(e.modifierNames,p and p.showModifierNames,p~=nil)
+    local padName=p and p.pad and (p.padWays==8 and "8-way" or "4-way") or "Off"
+    e.move.label:SetText("Movement · " .. (p and (movementNames[p.move] or p.move) or "—"))
+    e.dpad.label:SetText("D-pad · "..padName)
+    local thumbLabel = "Thumb panel · " .. (p and p.thumbPanel and "On" or "Off")
+    e.keypadThumbPanel.label:SetText(thumbLabel)
+    T.Mark(e.keypadThumbPanel,p and p.thumbPanel,p~=nil)
+    T.Mark(e.move, false, p ~= nil)
+    T.Mark(e.dpad, p and p.pad, p ~= nil)
+    e.padLayers:SetShown(p and p.pad or false)
+    e.padHint:SetShown(p and p.pad or false)
+    if p and p.pad then T.Mark(e.padLayers, next(p.padLayers) ~= nil) end
+end
+
 function T.UpdateEditor()
     if not editor or not editor:IsShown() then return end
     local e, id, p = editor, current()
@@ -1184,137 +1274,50 @@ function T.UpdateEditor()
         e.picker:Hide()
         e.capture:Hide()
         e.mouseCapture:Hide()
+        if e.keyChooser then e.keyChooser:Hide() end
         if e.snapEditor then e.snapEditor:Hide() end
         e.panelEditor.actionSources:Hide()
         e.panelEditor.inspector:Hide()
         e.panelEditor.picker:Hide()
     end
+    if e.openProfile~=id then chooserLayer="Base" end
     e.openProfile,e.openScope=id,scope
     local tab = e.pages[T.char.editorTab] and T.char.editorTab or "Panels"
-    local training = tab == "Finger guides"
+    T.char.editorTab = tab
     if tab ~= "Compass" then
         if e.padCalibration then e.padCalibration:Hide() end
         if e.stickPanel then e.stickPanel:Hide() end
     end
-    if p and not T.KeypadControlEnabled(p, key) then key = 2 end
     for name, page in pairs(e.pages) do
         local selected = name == tab
         page:SetShown(selected)
         T.Mark(e.tabs[name], selected)
         e.tabs[name].line:SetShown(selected)
     end
-    local mouseBinding = tab == "Keybindings" and e.bindingSource == "Mouse"
-    e.manageMouseGroups:SetShown(mouseBinding)
-    if mouseBinding then T.Mark(e.manageMouseGroups,false,T.CanArrangeMouseGroups()) end
+    if e.keyChooser and (tab~="Setup" or e.bindingSource~="Setup" or not p) then e.keyChooser:Hide() end
+    e.panelEditor.inspector:RefreshContext()
+    e.mouseBindings:SetShown(e.bindingSource == "Mouse")
+    e.bindingSetup:SetShown(e.bindingSource == "Setup")
     if e.groupEditor and e.groupEditor:IsShown() then e.groupEditor:Refresh() end
-    local mouse = mouseBinding or (training and e.guideSource == "Mouse" and p ~= nil)
-    e.mouseDiagram:SetShown(mouse)
-    e.mouseDetails:SetShown(mouseBinding)
-    e.quickMouseBind:SetShown(mouseBinding)
-    e.mouseLabels:SetShown(mouseBinding)
-    e.mouseHint:SetShown(mouseBinding)
-    e.keypadBindings:SetShown(e.bindingSource == "Keypad")
-    e.diagram:SetShown((tab == "Keybindings" and not mouseBinding) or (training and e.guideSource == "Keypad"))
-    T.RefreshBindingLocator(layer)
+    T.RefreshBindingLocator(chooserLayer)
     for source,b in pairs(e.bindingSources) do T.Mark(b,e.bindingSource == source) end
-    if mouse then updateMouseGrid(e,p,mouseBinding) end
-    if training then updateFingerPage(e, p) end
     for value, b in pairs(e.profiles) do T.Mark(b, id == value) end
     T.Mark(e.arrange, false, p ~= nil and (T.char.bars or T.StickAngle.CircleEnabled()) and not T.editingBlizzard)
     if tab == "Panels" then e.panelEditor:Update(id,p); return end
     if tab == "Layouts" then e.library:Update(); return end
     if tab == "Appearance" then updateAppearancePage(e,p); return end
     if tab == "Compass" then T.UpdateCompassPage(e,p); return end
-    if not e.diagram:IsShown() then return end
-    e.modifierNames.label:SetText(p and p.showModifierNames and "Modifier names · On" or "Modifier names · Off")
-    T.Mark(e.modifierNames,p and p.showModifierNames,p~=nil)
-    for pos, b in pairs(e.caps) do
-        local available = p and T.KeypadControlEnabled(p, pos)
-        local input = p and T.Input(id, p, pos)
-        local legend = T.KeypadLegend(p, pos, layer, input, true)
-        b.label:SetText(available and (legend or (input and T.Short(input)) or "—") or "")
-        if type(pos)=="string" then
-            b:SetShown((pos~="StickClick" or available) and (not T.diagonals[pos] or (p and p.pad and p.padWays==8)))
-            b.number:SetShown(not T.thumbNames[pos] and (not available or not p or p.keyLabels~="physical"))
-            if available and not input and p.keyLabels~="physical" then b.label:SetText("—") end
-        else b.number:SetShown(not available) end
-        local cmd = available and T.FaceCommand(id, p, pos, layer)
-        T.SetFaceTexture(b.texture,T.FaceInfo(cmd),cmd)
-        b.number:SetTextColor(unpack(T.accent[layer]))
-        T.Mark(b, pos == key, not not available)
-        T.DrawFingerGuide(b, p, pos, b.texture)
+    if e.bindingSource == "Mouse" then
+        T.Mark(e.manageMouseGroups,false,T.CanArrangeMouseGroups())
+        updateMouseGrid(e,p)
+        return
     end
-    e.stickText:SetText(p and (p.pad and p.padWays==8 and "Teach each diagonal a distinct Synapse key with Learn input."
-        or p.pad and "Select a direction to bind it. Learn stick click in the D-pad menu."
-        or p.move=="Stick" and "Analogue stick movement" or "D-pad off") or "")
-    if training then return end
-    for value, b in pairs(e.layers) do T.Mark(b, layer == value, p ~= nil) end
-    e.specBindings.label:SetText("Spec bindings · " .. scope)
-    T.Mark(e.specBindings, T.char.specBindingsEnabled, p ~= nil)
-    local inp = p and T.Input(id, p, key)
-    local cmd = p and T.Effective(id, p, key, layer)
-    local slot = T.Slot(cmd)
-    local snap = T.SnapFor(id, key, layer)
-    local reason = p and T.EditReason(id, p, key, layer)
-    local note = reason
-    if p and not note and (key == 7 or key == 13) and T.BindingKey(id, p, 13) == 7 then
-        note = "07 and 13 send the same key. A binding applies to both. Use distinct Synapse outputs to split them."
-    elseif p and not note and T.IsMouseButton(inp) then
-        note = "This key shares " .. T.MouseKeyName(inp) .. " with your mouse. Choosing an action here changes both."
-    elseif p and not note and not inp then
-        note = "Assign this control an unused keystroke in Synapse, then choose Learn input."
-    end
-    e.keyName:SetText(p and T.KeyName(key) or "Profiles off")
-    e.chord:SetText(p and (T.layerNames[layer] .. "   /   " .. (inp and ("Sends " .. T.Short(inp)) or "Input unknown")) or "")
-    e.action:SetText(p and (T.modifiers[inp] and (T.Short(inp) .. " modifier") or T.CommandName(cmd)) or "Regular WoW bindings are active.")
-    e.detail:SetText(slot and (T.SlotName(slot) or (C_ActionBar.HasAction(slot) and "Occupied action slot" or "Empty action slot")) or "")
-    if snap then
-        e.detail:SetText("Release  " .. snap.output .. "  ·  " .. T.CommandName(T.SnapRelease(snap)))
-        note = "Panel shows " .. T.CommandName(T.FaceCommand(id, p, key, layer)) .. "."
-    end
-    local menuKey=p and (T.thumbNames[key] or (key=="StickClick" and p.pad and inp))
-    e.thumbMenu:SetShown(not not menuKey)
-    T.Mark(e.thumbMenu,false,not not menuKey)
-    if menuKey then
-        local source=T.BindingKey(id,p,key)
-        if source~=key then
-            note="This input is shared with "..T.KeyName(source)..". A menu assignment applies to both on this layer."
-        elseif T.IsMouseButton(inp) then
-            note="This thumb button also sends "..T.MouseKeyName(inp)..". A menu assignment applies to the mouse on this layer too."
-        elseif not inp then
-            note="Choose a menu, then use Learn input to record the key this button sends."
-        elseif not reason then note="Choose Menu action to bind a WoW menu on this layer." end
-    end
-    e.snap:SetShown(p ~= nil and type(key) == "number" and T.KeypadControlEnabled(p, key, layer))
-    T.Mark(e.snap, snap ~= nil)
-    local prompt = T.char.specBindingsEnabled and "Choose a spell, macro or action-bar slot for this spec."
-        or "Choose a WoW command or action-bar slot for this position."
-    e.note:SetText(note or (p and prompt or "Select a profile above to edit its keypad."))
-    local padName=p and p.pad and (p.padWays==8 and "8-way" or "4-way") or "Off"
-    T.Mark(e.assign, false, p ~= nil and inp ~= nil and not reason)
-    T.Mark(e.learn, false, p ~= nil)
-    e.move.label:SetText("Movement · " .. (p and (movementNames[p.move] or p.move) or "—"))
-    e.dpad.label:SetText("D-pad · "..padName)
-    local thumbLabel = "Thumb panel · " .. (p and p.thumbPanel and "On" or "Off")
-    e.keypadThumbPanel.label:SetText(thumbLabel)
-    T.Mark(e.keypadThumbPanel,p and p.thumbPanel,p~=nil)
-    local dynamic=T.char.layout=="dynamic"
-    T.Mark(e.padLayers, p and p.pad and next(p.padLayers) ~= nil, p ~= nil and p.pad)
-    local watched = p and T.IsWatched(p, key, layer)
-    local watchable=p and T.KeypadControlEnabled(p,key,layer)
-    e.watch:SetShown(dynamic)
-    e.watch:SetWidth(watched and 201 or 332)
-    e.placeWatch:SetShown(dynamic and watched==true)
-    T.Mark(e.placeWatch,false,p~=nil and T.char.bars)
-    e.watch.label:SetText(watched and "Unpin cooldown reminder" or "Pin cooldown reminder")
-    local _, faceSlot, faceSpell = T.FaceInfo(p and T.FaceCommand(id, p, key, layer), nil, snap and T.SnapRelease(snap) or cmd)
-    T.Mark(e.watch, watched, watched or (watchable and (faceSlot ~= nil or faceSpell ~= nil)) or false)
-    T.Mark(e.move, false, p ~= nil)
-    T.Mark(e.dpad, p and p.pad, p ~= nil)
-
+    updateBindingSetup(e,p,scope)
+    if e.keyChooser and e.keyChooser:IsShown() then updateKeyChooser(e,id,p) end
 end
 
 function T.ToggleEditor()
+    T.StopTraining()
     if InCombatLockdown() then T.Say("Open the editor after combat."); return end
     if not T.editingBlizzard then T.CloseArrangement() end
     editor = editor or makeEditor()
@@ -1352,18 +1355,17 @@ end
 function T.OpenKeypadBinding(position,bank,choose)
     local profile=T.db[T.char.active]
     if InCombatLockdown() or not profile or not T.KeypadControlEnabled(profile,position,bank) then return end
-    T.char.editorTab="Keybindings"
-    key,layer=position,bank
-    T.OpenEditor()
-    editor.bindingSource="Keypad"
-    T.UpdateEditor()
-    if choose and not T.EditReason(T.char.active,profile,position,bank) then editor.picker:Show() end
+    T.OpenPanels()
+    editor.panelEditor.inspector:StartKey(position,bank)
+    if choose and T.Input(T.char.active,profile,position)
+        and not T.EditReason(T.char.active,profile,position,bank) then editor.picker:Show() end
 end
 T.OpenThumbBinding=T.OpenKeypadBinding
 
 function T.OpenPanels()
     if InCombatLockdown() then T.Say("Edit panels after combat."); return end
     T.char.editorTab = "Panels"
+    if editor then editor.panelEditor.inspector:Hide() end
     T.OpenEditor()
     T.UpdateEditor()
 end
@@ -1372,12 +1374,14 @@ function T.OpenSnapEditor(position, bank)
     if InCombatLockdown() then return end
     local id, p = current()
     if not p or type(position) ~= "number" or not T.KeypadControlEnabled(p, position, bank) then return end
-    T.OpenEditor()
-    key, layer = position, bank
-    T.char.editorTab, editor.bindingSource = "Keybindings", "Keypad"
-    T.UpdateEditor()
-    editor.snapEditor = editor.snapEditor or T.MakeSnapEditor(editor, modal, makePicker)
-    editor.snapEditor:Start(id, p, key, layer)
+    if not editor or not editor:IsShown() or not editor.panelEditor.inspector:CanEdit(position,bank) then
+        T.OpenKeypadBinding(position,bank)
+    end
+    if not editor.snapEditor then
+        editor.snapEditor=T.MakeSnapEditor(editor,modal,makePicker)
+        editor.wireKeyDialog(editor.snapEditor)
+    end
+    editor.snapEditor:Start(id,p,position,bank)
 end
 
 function T.OpenCompass(section)

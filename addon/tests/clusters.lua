@@ -276,14 +276,16 @@ local function checkBorder(panel,finish,pixels)
     near(b.edges[1]:GetHeight(),pixels*unit); near(b.edges[2]:GetWidth(),pixels*unit)
     near(b.facets[1].thickness,pixels*unit); near(b.etches[1].thickness,unit)
 end
-T.char.panelBorder={mode="all",colour="Gold",width=2,gap=0}
+base.zonePanel,native.zonePanel,shift.zonePanel=true,true,true
+T.char.panelBorder={mode="all",colour="Gold",width=2}
 T.RefreshClusterBorders()
 checkBorder(base,"Resting",2); checkBorder(native,"Resting",2); checkBorder(shift,"Resting",2)
 UIParent:SetScale(1.15)
 T.RefreshClusterBorders()
 shift.handle.scripts.OnMouseWheel(shift.handle,1)
 checkBorder(shift,"Resting",2)
-T.char.panelBorder.mode="off"
+base.zonePanel,native.zonePanel,shift.zonePanel=nil,nil,nil
+T.char.panelBorder.mode="active"
 T.RefreshClusterBorders()
 assert(not shift.border:IsShown() and not native.border:IsShown())
 print("One border follows the cluster in Edit Mode at a constant physical thickness.")
@@ -343,7 +345,7 @@ local function activeOnly(key, colour, pixels)
 end
 T.char.layout,T.char.dynamic="native",{mode="single",static="Alt"}
 T.Refresh=function() T.LayoutActiveZone(true,false) end
-T.SetActiveZoneBorder("Gold")
+T.Refresh(); T.ChooseBorderColour("active","Gold")
 activeOnly("Base","Gold")
 local nativeRim=base.border
 activeState("Shift",true); activeOnly("Shift","Gold")
@@ -357,34 +359,28 @@ for width=1,5 do
     activeOnly("Ctrl","Gold",width)
     checkGap(slots.Ctrl,width,0)
 end
-for _,gap in ipairs(T.activeZoneGaps) do
-    T.SetActiveZoneBorderGap(gap)
-    checkGap(slots.Ctrl,5,gap)
-end
-T.SetActiveZoneBorderGap(-2); checkGap(slots.Ctrl,5,-2)
 activeState("Shift",true)
-T.SetBorderWidth("active",1); T.SetActiveZoneBorderGap(0)
-activeOnly("Shift","Gold",5); checkGap(slots.Shift,5,-2)
+T.SetBorderWidth("active",1)
+activeOnly("Shift","Gold",5); checkGap(slots.Shift,5,0)
 activeState("Ctrl",false)
 T.SetPanelBorderMode("all")
-checkBorder(slots.Ctrl,"Gold",5); checkBorder(base,"Resting",5); checkBorder(mouse,"Resting",5)
+checkBorder(slots.Ctrl,"Gold",5); checkBorder(base,"Resting",5); assert(not mouse.border)
 activeState("Base",true)
 assert(base.border==nativeRim)
 checkBorder(base,"Gold",5); checkBorder(slots.Ctrl,"Resting",5)
 activeState("Base",false)
-T.SetPanelBorderMode("off"); activeOnly(nil)
-assert(not device.tdzone and not device.tdcombat and not mouse.border:IsShown())
+T.LayoutActiveZone(false,false); activeOnly(nil)
+assert(not device.tdzone and not device.tdcombat and not mouse.border)
 
 T.char.layout="dynamic"
-T.SetActiveZoneBorder("Layer colour"); T.SetBorderWidth("active",2)
-assert(T.GetActiveZoneBorderGap()==-2)
+T.SetPanelBorderMode("active"); T.ChooseBorderColour("active","Layer colour"); T.SetBorderWidth("active",2)
 activeState("Ctrl",false); activeOnly("Dynamic","Sky blue")
 activeState("Alt",true); activeOnly("Dynamic","Violet")
 activeState("Base",false); activeOnly("Dynamic","Mint")
 activeState("Shift",true); activeOnly("Dynamic","Gold")
 activeState("Base",false)
 T.char.dynamic.mode="rest"
-T.SetActiveZoneBorder("Silver")
+T.Refresh(); T.ChooseBorderColour("active","Silver")
 activeState("Alt",false); activeOnly("Static","Silver")
 activeState("Alt",true); activeOnly(nil)
 activeState("Base",false)
@@ -393,11 +389,11 @@ T.Refresh()
 activeState("Alt",true); activeOnly("Dynamic","Silver")
 activeState("Alt",false)
 T.char.dynamic.mode="split"
-T.SetActiveZoneBorder("Violet")
+T.Refresh(); T.ChooseBorderColour("active","Violet")
 activeState("Alt",true); activeOnly("Static","Violet")
 activeState("Base",false)
 T.char.dynamic.mode="single"; T.char.dynamic.layers=nil
-T.SetActiveZoneBorder("Layer colour"); activeOnly("Dynamic","Mint")
+T.Refresh(); T.ChooseBorderColour("active","Layer colour"); activeOnly("Dynamic","Mint")
 T.SetBorderWidth("active",1); T.SetBorderWidth("active",6); activeOnly("Dynamic","Mint",1)
 T.SetBorderStyle("Fantasy")
 local art=slots.Dynamic.border.art

@@ -21,87 +21,184 @@ function T.PickUpPanelPreview(command,snap)
     if slot then PickupAction(slot) end
 end
 
-function T.MakePanelCellInspector(editor,modal,picker,sources)
-    local window,panel=modal(editor,456,282)
-    local title=T.Text(panel,"GameFontNormalLarge","",18,16)
-    T.Control(panel,"Done",355,12,83,26,function() window:Hide() end)
+-- One editor for panel keys, Focus layers and controls outside the visible grid.
+-- Freeze the physical key and layer at click time, even when a held modifier
+-- is released while the command picker or input capture is open.
+function T.MakePanelCellInspector(e,modal,picker,sources)
+    local window,panel=modal(e,492,300,10,.72)
+    local function text(font,x,y,width)
+        local label=T.Text(panel,font,"",x,y)
+        label:SetWidth(width); label:SetWordWrap(true)
+        return label
+    end
+    e.keyName=text("GameFontNormalLarge",18,19,220)
+    T.Control(panel,"Done",397,12,77,29,function() window:Hide() end)
     local face=CreateFrame("Button",nil,panel)
-    face:SetPoint("TOPLEFT",18,-57); face:SetSize(61,61)
+    face:SetPoint("TOPLEFT",18,-54); face:SetSize(62,62)
     T.Fill(face,"BACKGROUND",.14,.20,.23)
     local icon=face:CreateTexture(nil,"ARTWORK")
     icon:SetAllPoints(); icon:SetTexCoord(.07,.93,.07,.93)
-    local ability=T.Text(panel,"GameFontHighlight","",91,63)
-    ability:SetWidth(340); ability:SetJustifyH("LEFT")
-    local binding=T.Text(panel,"GameFontHighlightSmall","",91,85)
-    binding:SetWidth(340); binding:SetJustifyH("LEFT")
-    local hint=T.Text(panel,"GameFontHighlightSmall","",18,134)
-    hint:SetWidth(420); hint:SetJustifyH("LEFT")
-    local index,zoneID,pos,id
+    e.chord=text("GameFontHighlightSmall",94,55,376)
+    e.action=text("GameFontHighlight",94,76,376)
+    e.detail=text("GameFontNormalSmall",94,99,376)
+    for _,label in ipairs({e.chord,e.action,e.detail}) do label:SetMaxLines(1); label:SetWordWrap(false) end
+    e.note=text("GameFontHighlightSmall",18,131,456)
+    local index,zoneID,pos,id,tab,layout,cellKey,bar
     local function current()
-        if id~=T.char.active or T.char.layout~="native" or InCombatLockdown() then return end
-        local p,zone=T.db[id],T.Zones()[index]
-        if not p or not zone or zone.id~=zoneID then return end
+        if not window:IsShown() or InCombatLockdown() or T.char.active~=id
+            or T.char.editorTab~=tab or T.char.layout~=layout then return end
+        local p=T.db[id]
+        if not p then return end
+        if not index then
+            if T.KeypadControlEnabled(p,window.key) then
+                return p,nil,nil,T.FaceCommand(id,p,window.key,window.layer)
+            end
+            return
+        end
+        local zone=T.Zones()[index]
+        if not zone or zone.id~=zoneID or zone.bar~=bar or zone.layer~=window.layer then return end
         local cols,rows,keys=T.ZoneGrid(zone,p)
-        if pos<1 or pos>cols*rows then return end
-        local key=keys[pos]
-        local action,command=T.ZoneCellSource(zone,pos,key,id,p)
-        return zone,p,key,cols,action,command
+        if pos<1 or pos>cols*rows or keys[pos]~=cellKey then return end
+        local source,command=T.ZoneCellSource(zone,pos,cellKey,id,p)
+        return p,zone,source,command
     end
-    local bind=T.Control(panel,"Edit keybinding…",18,170,202,31,function()
-        local zone,p,key=current()
-        if not zone or zone.bar or not key then return end
-        window:Hide()
-        if T.SnapFor(id,key,zone.layer) then T.OpenSnapEditor(key,zone.layer)
-        else T.OpenKeypadBinding(key,zone.layer,true) end
+    function window:CanEdit(control,bank)
+        return control and control==self.key and bank==self.layer and current()~=nil
+    end
+    e.assign=T.Control(panel,"Choose binding",18,175,223,34,function()
+        local p=current()
+        if p and window.key and T.Input(id,p,window.key) and not T.EditReason(id,p,window.key,window.layer) then
+            e.picker:Show()
+        end
     end)
-    local move=T.Control(panel,"Choose keypad key…",230,170,208,31,function()
-        local zone,p,key=current()
+    e.learn=T.Control(panel,"Learn input",251,175,223,34,function()
+        if current() and window.key then e.capture:Start(window.key,window) end
+    end)
+    e.snap=T.Control(panel,"Snap Flex…",250,12,137,29,function()
+        if current() then T.OpenSnapEditor(window.key,window.layer) end
+    end)
+    e.watch=T.Control(panel,"",18,229,456,30,function()
+        local p=current()
+        if p and window.key then T.ToggleWatch(p,window.key,window.layer) end
+    end)
+    e.placeWatch=T.Control(panel,"Place reminders",299,229,175,30,function()
+        if current() then T.ToggleArrangement(true) end
+    end)
+    local move=T.Control(panel,"",18,234,223,30,function()
+        local p,zone=current()
         if not zone then return end
-        window:Hide(); picker:Start(zone,index,pos,key,id,p)
+        window:Hide(); picker:Start(zone,index,pos,cellKey,id,p)
     end)
-    local divider=panel:CreateTexture(nil,"ARTWORK")
-    divider:SetColorTexture(.22,.3,.34,1); divider:SetHeight(1)
-    divider:SetPoint("TOPLEFT",18,-224); divider:SetPoint("TOPRIGHT",-18,-224)
-    T.Text(panel,"GameFontNormalSmall","Advanced",18,245)
-    T.Control(panel,"Action source and row…",191,232,247,31,function()
-        local zone=current()
+    local sourceButton=T.Control(panel,"Action source and row…",251,234,223,30,function()
+        local _,zone=current()
         if zone then window:Hide(); sources:Start(index,zone,pos,id) end
     end)
     local function cursorAction(run)
-        local zone,_,key,_,_,cmd=current()
-        if zone then run(cmd,key and not zone.bar and not (zone.actions and zone.actions[pos]) and T.SnapFor(id,key,zone.layer)) end
+        local p,zone,_,cmd=current()
+        if not p then return end
+        local explicit=zone and zone.actions and zone.actions[pos]
+        run(cmd,window.key and not explicit and T.SnapFor(id,window.key,window.layer))
     end
     local function place() cursorAction(drop) end
     face:SetScript("OnReceiveDrag",place); face:SetScript("OnClick",place)
     face:RegisterForDrag("LeftButton")
     face:SetScript("OnDragStart",function() cursorAction(T.PickUpPanelPreview) end)
+
     function window:RefreshContext()
         if not self:IsShown() then return end
-        local zone,p,key,cols,action,command=current()
-        if not zone then self:Hide(); return end
-        title:SetText(key and (zone.bar and "Bar "..zone.bar.." · button "..key or T.KeyName(key)) or "Empty position")
+        local p,zone,source,command=current()
+        if not p then self:Hide(); return end
+        local key,layer=self.key,self.layer
         local texture,slot=T.FaceInfo(command)
         T.SetFaceTexture(icon,texture,command)
-        local name=slot and T.SlotName(slot)
-        ability:SetText(name or (slot and "Empty action slot" or command and T.CommandName(command) or "No action assigned"))
-        local detail=action and T.ZoneActionDescription(action) or (command and T.CommandName(command))
-        local location=T.ZoneName(zone).."  ·  "..(detail or ("Row %d, column %d"):format(math.ceil(pos/cols),(pos-1)%cols+1))
-        if key and not zone.bar and zone.actions and zone.actions[pos] then
-            local assigned=T.Effective(id,p,key,zone.layer)
-            if assigned~=command then location=location.."\nKey currently uses "..(assigned and T.CommandName(assigned) or "no binding") end
+        local keyed=not not key
+        local watchable=keyed and layout=="dynamic"
+        local native=zone~=nil
+        local menuKey=keyed and (T.thumbNames[key] or key=="StickClick" and p.pad and T.Input(id,p,key))
+        e.assign:SetShown(keyed); e.learn:SetShown(keyed)
+        e.snap:SetShown(type(key)=="number")
+        e.thumbMenu:SetShown(not not menuKey)
+        e.watch:SetShown(watchable)
+        e.placeWatch:Hide()
+        move:SetShown(native); sourceButton:SetShown(native)
+        local y=keyed and 234 or 175
+        move:SetPoint("TOPLEFT",panel,"TOPLEFT",18,-y)
+        sourceButton:SetPoint("TOPLEFT",panel,"TOPLEFT",251,-y)
+        move.label:SetText(bar and "Choose bar button…" or "Choose keypad key…")
+        panel:SetHeight(not keyed and 225 or native and 284 or watchable and 279 or 229)
+        local name=T.SlotName(slot)
+        e.detail:SetText(name or (slot and (C_ActionBar.HasAction(slot) and "Occupied action slot" or "Empty action slot") or ""))
+        if not key then
+            e.keyName:SetText(bar and cellKey and ("Bar "..bar.." · button "..cellKey) or "Empty position")
+            e.chord:SetText(T.ZoneName(zone))
+            e.action:SetText(source and T.ZoneActionDescription(source) or T.CommandName(command))
+            e.note:SetText(bar and "This position displays a WoW action slot. Choose a bar button or change its action source."
+                or "Choose a keypad key for this position to edit its binding or learn its input.")
+            return
         end
-        binding:SetText(location)
-        local snap=key and not zone.bar and T.SnapFor(id,key,zone.layer)
-        hint:SetText(snap and not (zone.actions and zone.actions[pos]) and "Snap Flex uses separate press and release actions. Choose Edit keybinding to change them."
-            or slot and "Drag an ability between action slots, or drop one here from your spellbook or bags."
-            or (key and not zone.bar and "Choose a WoW command or an action-bar slot for this key." or "Choose a position or an action source for this button."))
-        local editable=key and not zone.bar and not T.EditReason(id,p,key,zone.layer)
-        T.Mark(bind,false,not not editable)
-        move.label:SetText(zone.bar and "Choose bar button…" or "Choose keypad key…")
+        local inp=T.Input(id,p,key)
+        local assigned=T.Effective(id,p,key,layer)
+        local snap=T.SnapFor(id,key,layer)
+        local reason=T.EditReason(id,p,key,layer)
+        local note=reason
+        if not note and (key==7 or key==13) and T.BindingKey(id,p,13)==7 then
+            note="Keys 7 and 13 share an input. Changing the binding affects both."
+        elseif not note and T.IsMouseButton(inp) then
+            note="This key shares "..T.MouseKeyName(inp).." with your mouse. Changing the action affects both."
+        elseif not note and not inp then
+            note="Use Learn input to record the keystroke this control sends."
+        end
+        e.keyName:SetText(T.KeyName(key))
+        local scope=T.char.specBindingsEnabled and ("   /   "..e.openScope) or ""
+        e.chord:SetText(T.layerNames[layer].."   /   "..(inp and ("Sends "..T.Short(inp)) or "Input unknown")..scope)
+        e.action:SetText(T.modifiers[inp] and (T.Short(inp).." modifier") or T.CommandName(assigned))
+        if zone and zone.actions and zone.actions[pos] and assigned~=command then
+            e.detail:SetText("Panel shows "..(source and T.ZoneActionDescription(source) or T.CommandName(command)))
+            note=note or "This cell has its own action source. Changing the key binding leaves that source in place."
+        elseif snap then
+            e.detail:SetText("Release  "..snap.output.."  ·  "..T.CommandName(T.SnapRelease(snap)))
+            note=note or "Use Snap Flex to change the release action or the displayed icon."
+        end
+        if menuKey then
+            local other=T.BindingKey(id,p,key)
+            if other~=key then
+                note="Menu action also changes "..T.KeyName(other).." on this layer. Learn a separate input to split them."
+            elseif not note then note="Use Menu action to open a WoW menu with this button." end
+        end
+        e.note:SetText(note or "Bindings apply to this layer. The learned input applies to all layers.")
+        T.Mark(e.snap,snap~=nil)
+        local canAssign=not not inp and not reason
+        T.Mark(e.assign,canAssign,canAssign)
+        T.Mark(e.learn,not canAssign)
+        if watchable then
+            local watched=T.IsWatched(p,key,layer)
+            local _,faceSlot,faceSpell=T.FaceInfo(command,nil,snap and T.SnapRelease(snap) or assigned)
+            local canPin=T.KeypadControlEnabled(p,key,layer) and (faceSlot~=nil or faceSpell~=nil)
+            e.watch:SetWidth(watched and 271 or 456)
+            e.watch.label:SetText(watched and "Unpin cooldown reminder" or "Pin cooldown reminder")
+            T.Mark(e.watch,watched,watched or not not canPin)
+            e.placeWatch:SetShown(watched==true)
+            T.Mark(e.placeWatch,false,T.char.bars)
+        end
+    end
+    local function open(control,bank)
+        T.StopBindingLocator()
+        if e.panelEditor.zoneName and e.panelEditor.zoneName:HasFocus() then e.panelEditor.zoneName:ClearFocus() end
+        id,tab,layout=T.char.active,T.char.editorTab,T.char.layout
+        window.key,window.layer=control,bank
+        window:Show(); window:RefreshContext()
     end
     function window:Start(grid,position)
-        index,zoneID,pos,id=grid.index,grid.zone.id,position,grid.id
-        self:Show(); self:RefreshContext()
+        if grid.id~=T.char.active then return end
+        index,zoneID,pos,bar=grid.index,grid.zone.id,position,grid.zone.bar
+        cellKey=grid.keys[pos]
+        local control
+        if not bar then control=cellKey end
+        open(control,grid.zone.layer)
+    end
+    function window:StartKey(control,bank)
+        index,zoneID,pos,cellKey,bar=nil,nil,nil,nil,nil
+        open(control,bank)
     end
     window:EnableKeyboard(true); window:SetPropagateKeyboardInput(false)
     window:SetScript("OnKeyDown",function(self,input) if input=="ESCAPE" then self:Hide() end end)
@@ -139,14 +236,18 @@ local function sampleGrid(parent)
         b:SetScript("OnDragStart",function(self)
             if box.id==T.char.active and T.char.layout=="dynamic" then T.PickUpPanelPreview(self.command,self.snap) end
         end)
-        b:SetScript("OnEnter",function(self)
+        local function tooltip(self,location)
             GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
             GameTooltip:AddLine(T.layerNames[box.layer].." · "..T.KeyName(self.key),unpack(T.accent[box.layer]))
             if self.command then GameTooltip:AddLine(T.SlotName(T.Slot(self.command)) or T.CommandName(self.command),1,1,1,true) end
-            GameTooltip:AddLine("Click to edit this key.",.65,.87,.79)
+            GameTooltip:AddLine("Click to change the binding or learn input.",.65,.87,.79)
+            if location then GameTooltip:AddLine(location,1,.83,.42,true) end
             GameTooltip:Show()
+        end
+        b:SetScript("OnEnter",function(self)
+            T.StartBindingLocator(self,"Panels",self.key,box.layer,tooltip)
         end)
-        b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+        b:SetScript("OnLeave",function(self) T.StopBindingLocator(self); GameTooltip:Hide() end)
         box.cells[i]=b
         return b
     end
@@ -160,10 +261,10 @@ local function sampleGrid(parent)
             local b=self.cells[i]
             if key then
                 b=b or tile(i)
-                b.key,b.command,b.snap=key,T.FaceCommand(id,p,key,layer),T.SnapFor(id,key,layer)
-                T.PlacePreviewCell(b,x+(i-1)%cols*pitch,-y-math.floor((i-1)/cols)*pitch,math.max(1,pitch-1))
+                b.key,b.layer,b.command,b.snap=key,layer,T.FaceCommand(id,p,key,layer),T.SnapFor(id,key,layer)
+                T.PlacePreviewCell(b,x+(i-1)%cols*pitch,-y-math.floor((i-1)/cols)*pitch,math.max(1,T.char.cleanMode and pitch or pitch-1))
                 T.SetFaceTexture(b.icon,T.FaceInfo(b.command),b.command)
-                T.DrawFingerGuide(b,p,key,b.icon)
+                T.StyleButtonFace(b,p,key,b.icon)
                 local input=T.Input(id,p,key)
                 local label=p.showModifierNames and T.ModifierKeyName(p,key,input) or T.KeypadLegend(p,key,layer,input,hidePrefix)
                 b.legend:SetText(pitch>=22 and label or "")
@@ -183,7 +284,7 @@ function T.MakeFocusPreview(parent,menuButton)
     frame.main,frame.extra=main,extra
     local caption=T.Text(frame,"GameFontNormal","",0,47)
     local extraCaption=T.Text(frame,"GameFontNormal","",229,47)
-    local footer=T.Text(frame,"GameFontHighlightSmall","Hold a modifier to preview its bindings.",0,258)
+    local footer=T.Text(frame,"GameFontHighlightSmall","Click a key to bind it or learn input. Hold a modifier to switch layers.",0,258)
     local selection,profileID
     local choice=menuButton(frame,"",213,0,222,function(button)
         T.ContextMenu(button,function(_,menu)
@@ -213,7 +314,7 @@ function T.MakeFocusPreview(parent,menuButton)
         local cols,rows,keys=T.SharedGrid("dynamic",p)
         main:Paint(id,p,layer,cols,rows,keys,d.hideCenterPrefix)
         if split then extra:Paint(id,p,d.static,cols,rows,keys,d.hideSidePrefix) end
-        footer:SetText(selection and "Choose Follow held modifier to preview keyboard input." or "Hold a modifier to preview its bindings.")
+        footer:SetText(selection and "Choose Follow held modifier to preview keyboard input." or "Click a key to bind it or learn input. Hold a modifier to switch layers.")
     end
     frame:SetScript("OnShow",function(self) self:RegisterEvent("MODIFIER_STATE_CHANGED"); self:Paint() end)
     frame:SetScript("OnHide",function(self) self:UnregisterEvent("MODIFIER_STATE_CHANGED") end)

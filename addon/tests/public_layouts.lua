@@ -19,7 +19,9 @@ local function makeMenu()
 end
 MenuUtil={CreateContextMenu=function(_,build) menu=makeMenu(); build(nil,menu) end}
 local function click(b) assert(b:IsVisible() and b.enabled); b.scripts.OnClick(b,"LeftButton") end
-local function choose(b,text) click(b); assert(menu[text],text)() end
+local function choose(b,text)
+    click(b); assert(menu[text],text)()
+end
 
 -- Old layout choices are translated once, including the two old companion behaviours.
 local cases={{"dynamic","single","dynamic","single"},{"dynamic","fixed","dynamic","single"},
@@ -64,25 +66,33 @@ UIParent:SetSize(700,410); e.scripts.OnEvent(e,"DISPLAY_SIZE_CHANGED")
 assert(e:GetScale()<1); local _,_,_,offset=e:GetPoint(1); assert(math.abs(offset*e:GetScale())<12)
 UIParent:SetSize(1600,900); e.scripts.OnEvent(e,"DISPLAY_SIZE_CHANGED")
 
-scene:Click("Keybindings")
+scene:Click("Setup")
 local thumb,pad=TartarusDeckThumbButtons,TartarusDeckNativePad
 assert(thumb:IsVisible() and pad:IsVisible() and #pad.pages.Base.cells==4)
 local buttons=thumb.pages.Base.mirrors
 assert(buttons[1]:GetScale()==1.5 and buttons[2]:GetScale()==1 and buttons[1].thumbRing:IsVisible())
 assert(buttons[1].icon.mask and buttons[1].cooldown.circular and not buttons[1].tartarusBezel:IsShown())
-assert(e.caps.HyperShift:GetWidth()>e.caps.KeymapCycle:GetWidth() and e.caps.HyperShift.texture.mask)
+click(e.otherKeys)
+assert(e.caps.HyperShift:IsVisible() and e.caps.HyperShift:GetWidth()>e.caps.KeymapCycle:GetWidth() and e.caps.HyperShift.texture.mask)
+e.keyChooser:Hide()
 local ax,ay=thumb.layoutX,thumb.layoutY
 T.SaveClusterPlacement(pad,pad.layoutX-80,pad.layoutY+40,pad.zoom); T.Refresh()
 near(thumb.layoutX,ax); near(thumb.layoutY,ay)
 local px,py=pad.layoutX,pad.layoutY
 T.SaveClusterPlacement(thumb,ax+50,ay,1); T.Refresh(); near(pad.layoutX,px); near(pad.layoutY,py)
-choose(e.dpad,"8-way D-pad"); assert(p.padWays==8 and #pad.pages.Base.cells==8 and e.caps.UpLeft:IsVisible())
+choose(e.dpad,"8-way D-pad"); click(e.otherKeys)
+assert(p.padWays==8 and #pad.pages.Base.cells==8 and e.caps.UpLeft:IsVisible())
 for i,key in ipairs(T.eightDirections) do
     if T.diagonals[key] then assert(not T.Assignment("dpad",p,key,"Base")) end
     assert(pad.pages.Base.cells[i].entry.key==key)
 end
-click(e.caps.UpLeft); assert(not e.assign.enabled and e.learn.enabled)
-assert(T.Learn("UpLeft","F8")); assert(T.Learn("DownRight","F9"))
+click(e.caps.UpLeft)
+assert(not e.keyChooser:IsVisible() and e.panelEditor.inspector:IsVisible())
+assert(not e.assign.enabled and e.learn:IsVisible() and e.learn.enabled)
+click(e.learn); e.capture.scripts.OnKeyDown(e.capture,"F8")
+assert(not e.capture:IsShown() and T.Input("dpad",p,"UpLeft")=="F8")
+scene:Click("Done",e.panelEditor.inspector)
+assert(T.Learn("DownRight","F9"))
 choose(e.padLayers,"Shift"); choose(e.padLayers,"Ctrl"); choose(e.padLayers,"Alt")
 for i,layer in ipairs(T.layers) do
     assert(T.Change(p.binds[layer],"UpLeft","ACTIONBUTTON"..i))
@@ -90,7 +100,9 @@ for i,layer in ipairs(T.layers) do
 end
 assert(pad.pages.Shift.attrs["rule-visibility"]=="[mod:shift] show; [mod:ctrl] hide; [mod:alt] hide; hide")
 assert(pad.pages.Shift.cells[5].entry.command=="ACTIONBUTTON2")
-choose(e.dpad,"4-way D-pad"); assert(not e.caps.UpLeft:IsVisible() and #pad.pages.Base.cells>=4)
+choose(e.dpad,"4-way D-pad"); click(e.otherKeys)
+assert(e.caps.Up:IsVisible() and not e.caps.UpLeft:IsVisible() and #pad.pages.Base.cells>=4)
+e.keyChooser:Hide()
 assert(not pad.pages.Base.cells[5]:IsShown() and not T.BuildPlan("dpad",p)["SHIFT-F8"])
 assert(T.Change(p.binds.Shift,"Up","ACTIONBUTTON8"))
 assert(T.BuildPlan("dpad",p)["SHIFT-,"]=="ACTIONBUTTON8")
@@ -102,7 +114,7 @@ choose(e.padLayers,"Show each layer as a separate D-pad")
 assert(TartarusDeckNativePadShift:IsVisible() and pad.pages.Shift.attrs["rule-visibility"]=="hide")
 choose(e.padLayers,"Show each layer as a separate D-pad")
 assert(not TartarusDeckNativePadShift:IsVisible() and pad.pages.Shift.attrs["rule-visibility"]:find("mod:shift"))
--- The binding diagram, finger guides and all four action pages share one vertical axis.
+-- The hardware chooser and all four action pages share one vertical axis.
 local function checkDiagram()
     local centre,priorY
     for i,key in ipairs(T.thumbControls) do
@@ -116,8 +128,8 @@ local function checkDiagram()
 end
 assert(thumb:GetHeight()==3.7*T.buttonSize and buttons[1]:GetScale()==1.5 and buttons[1].thumbRing:IsShown())
 assert(buttons[1].icon.mask and buttons[1].cooldown.circular)
-checkDiagram(); scene:Click("Finger guides"); checkDiagram()
-scene:Click("Keybindings"); choose(e.dpad,"Off"); assert(thumb:IsVisible() and not pad:IsVisible())
+click(e.otherKeys); checkDiagram(); e.keyChooser:Hide()
+choose(e.dpad,"Off"); assert(thumb:IsVisible() and not pad:IsVisible())
 click(e.keypadThumbPanel); choose(e.dpad,"8-way D-pad"); assert(not thumb:IsVisible())
 
 -- Place two reminders from different pages, then switch modifiers and edit one position.
@@ -127,8 +139,23 @@ assert(focus.pages.Shift.attrs["rule-visibility"]:find("mod:shift") and not Tart
 C_ActionBar.GetActionTexture=function(slot) return 70000+slot end
 C_ActionBar.HasAction=function() return true end
 C_ActionBar.GetActionCooldownDuration=function(slot,ignoreGCD) return {slot=slot,ignore=ignoreGCD} end
-scene:Click("Choose reminders"); click(e.layers.Shift); click(e.caps[2]); scene:Click("Pin cooldown reminder")
-click(e.layers.Ctrl); click(e.caps[3]); scene:Click("Pin cooldown reminder")
+local function pin(layer,key)
+    held=layer
+    local preview=e.panelEditor.focusPreview
+    preview:Paint()
+    assert(preview.main.layer==layer)
+    local tile
+    for _,cell in pairs(preview.main.cells) do
+        if cell:IsVisible() and cell.key==key then tile=cell; break end
+    end
+    click(assert(tile))
+    held="Base"; preview:Paint()
+    assert(T.char.editorTab=="Panels" and e.panelEditor.inspector:IsVisible())
+    scene:Click("Pin cooldown reminder",e.panelEditor.inspector)
+    assert(T.IsWatched(p,key,layer) and not T.IsWatched(p,key,"Base"))
+    scene:Click("Done",e.panelEditor.inspector)
+end
+pin("Shift",2); pin("Ctrl",3)
 local a,b=TartarusDeckWatchdpadShift2,TartarusDeckWatchdpadCtrl3
 assert(a:IsVisible() and b:IsVisible() and a.badge.slot and b.badge.slot)
 T.SaveClusterPlacement(a,70,122,1.2); T.SaveClusterPlacement(b,-155,31,.8)
@@ -145,7 +172,7 @@ local function selectCompanion(label,choice)
     local control=label=="Layer" and e.panelEditor.companionLayer or e.panelEditor.companion
     choose(control,choice)
 end
-T.SetActiveZoneBorder("Gold"); T.SetBorderWidth("active",2)
+T.ChooseBorderColour("active","Gold"); T.SetBorderWidth("active",2)
 selectCompanion("Off","Dim in combat")
 assert(T.GetPanelBorderMode()~="off" and T.GetActiveZoneColour()=="Gold" and T.GetBorderWidth("active")==2)
 assert(T.char.dynamic.mode=="rest" and TartarusDeckNativeStatic:IsVisible())

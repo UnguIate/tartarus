@@ -67,7 +67,8 @@ scene:Click("Restore inputs",f); assert(not p.padCalibration and T.DeckOverride(
 -- A mixed analogue/D-pad preset has access to both calibrators.
 assert(T.Select("wow",true)); assert(T.SetPadWays(T.db.wow,4)); T.OpenStickAngle()
 assert(e.stickPanel:IsShown() and not f:IsShown())
-scene:Click("Keybindings")
+scene:Click("Setup")
+assert(e.dpad:IsVisible() and not e.stickPanel:IsVisible())
 local menu
 MenuUtil={CreateContextMenu=function(_,build)
     menu={CreateTitle=function() end,CreateRadio=function() end,CreateDivider=function() end,

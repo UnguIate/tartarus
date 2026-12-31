@@ -9,6 +9,7 @@ BINDING_NAME_TARTARUSDECK_DPAD = "Select the WASD preset"
 BINDING_NAME_TARTARUSDECK_OFF = "Use regular WoW bindings"
 
 function T.Refresh()
+    T.StopTraining()
     T.SyncStickProfile()
     if not InCombatLockdown() then
         T.BeginButtonLayout()
@@ -64,6 +65,11 @@ function TartarusDeck_Command(message)
     elseif cmd == "panels" or cmd == "zones" then T.OpenPanels()
     elseif cmd == "layouts" then
         if not InCombatLockdown() then T.char.editorTab = "Layouts"; T.OpenEditor(); T.UpdateEditor() end
+    elseif cmd == "train" or cmd == "training" or cmd == "train hard" or cmd == "training hard"
+        or cmd == "train panels" or cmd == "training panels" then
+        -- Let the slash command's chat box release keyboard focus.
+        local mode=cmd:match(" (%a+)$")
+        C_Timer.After(0,function() T.StartTraining(mode) end)
     elseif cmd == "compass" then T.OpenCompass("display")
     elseif cmd == "stick" then T.OpenStickAngle()
     elseif cmd == "pair" then T.Say(T.StickAngle.Pair())
@@ -85,10 +91,15 @@ function TartarusDeck_Command(message)
     elseif cmd == "esdf" then T.Select("sweetie")
     elseif cmd == "wasd" or cmd == "dragon-default" then T.Select("dpad")
     elseif T.names[cmd] then T.Select(cmd)
+    elseif cmd == "clean" or cmd == "clean on" or cmd == "clean off" then
+        local enable = cmd == "clean on" or (cmd == "clean" and not T.char.cleanMode)
+        if T.SetCleanMode(enable) then
+            T.Say(enable and (TartarusDeckHD_Icon and "Clean Mode on with HD icons." or "Clean Mode on with game icons.") or "Clean Mode off.")
+        end
     elseif cmd == "bars" then T.ToggleBars()
     elseif cmd == "move" then T.ToggleArrangement()
     elseif cmd == "native" or cmd == "compact" or cmd == "dynamic" or cmd == "focus" or cmd == "blizzard" then T.SetLayout(cmd)
-    else T.Say("/tartarus panels opens the builder. /tartarus move arranges the bars. /tartarus compass opens compass styles. /tartarus stick opens calibration. Choose a preset with /tartarus analog, esdf, wasd or off.") end
+    else T.Say("/tartarus train for guided practice, /tartarus train panels for highlights only, /tartarus train hard for delayed hints. /tartarus clean toggles Clean Mode. /tartarus panels opens the builder. /tartarus move arranges the bars. /tartarus compass opens compass styles. /tartarus stick opens calibration. Choose a preset with /tartarus analog, esdf, wasd or off.") end
 end
 
 SLASH_TARTARUSDECK1 = "/tartarus"
@@ -163,6 +174,11 @@ local function login()
     T.InitPanelModes(T.char)
     if T.char.mouseColumns ~= 2 and T.char.mouseColumns ~= 3 and T.char.mouseColumns ~= 6 then T.char.mouseColumns = 4 end
     T.char.clusterLayout = T.char.clusterLayout or {}
+    -- Earlier Clean Mode saves may have icons enabled but no compact row.
+    -- Only try once, before the new zone preferences are first initialized.
+    if T.char.cleanMode and not T.char.cleanRow and not T.char.cleanPanelBorder then
+        T.ApplyCleanMode(true)
+    end
     T.editingBlizzard = EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive()
     local desired = T.names[T.char.resumePreset] and T.char.resumePreset or T.char.active
     T.char.resumePreset = nil

@@ -153,7 +153,6 @@ function T.RefreshButtonVisibility(changedSlots)
             end
         end
         if changed and panel.utilityCells then
-            if panel.utilityBorderHosts then T.PreparePanelBorder(panel) end
             T.MouseArrangeVisibilityChanged(panel)
         end
     end

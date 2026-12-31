@@ -116,6 +116,22 @@ function T.SlotName(slot)
     if kind == "macro" then return slotMacroName(slot, id) end
 end
 
+function T.SetDeckIcon(region, texture)
+    if T.char and T.char.cleanMode then texture=T.DeckIcon(texture) end
+    region:SetTexture(texture)
+    if region.deckMenuCoords then
+        region:SetTexCoord(unpack(region.deckMenuCoords))
+        region.deckMenuCoords=nil
+    end
+    if T.char and T.char.cleanMode then
+        if not region.deckOriginalCrop then region.deckOriginalCrop={region:GetTexCoord()} end
+        region:SetTexCoord(.08,.92,.08,.92)
+    elseif region.deckOriginalCrop then
+        region:SetTexCoord(unpack(region.deckOriginalCrop))
+        region.deckOriginalCrop=nil
+    end
+end
+
 -- Prefer the player's portrait or the menu's own atlas when it exists on this client.
 -- Restore the crop when a reusable slot changes back to an ability.
 function T.SetFaceTexture(region, texture, command)
@@ -129,11 +145,7 @@ function T.SetFaceTexture(region, texture, command)
         if portrait then SetPortraitTexture(region,"player"); region:SetTexCoord(0,1,0,1)
         else region:SetAtlas(atlas) end
     else
-        region:SetTexture(texture)
-        if region.deckMenuCoords then
-            region:SetTexCoord(unpack(region.deckMenuCoords))
-            region.deckMenuCoords=nil
-        end
+        T.SetDeckIcon(region,texture)
     end
 end
 
@@ -343,12 +355,12 @@ local function tooltip(button)
         return
     end
     if T.thumbNames[button.key] and not button.input then
-        GameTooltip:AddLine("Assign a keystroke in Synapse, then use Learn input in Keybindings.", 1, 0.83, 0.47, true)
+        GameTooltip:AddLine("Assign a keystroke in Synapse, then use Learn input in Setup → Other keys.", 1, 0.83, 0.47, true)
     end
     local menu=(T.thumbNames[button.key] or button.key=="StickClick")
         and ((T.MenuIcon and T.MenuIcon(button.command)) or button.extraMenu)
     if T.thumbNames[button.key] and not slot and not menu then
-        GameTooltip:AddLine("Choose an action-bar slot in Keybindings to see an ability and its cooldown here.", 0.76, 0.8, 0.84, true)
+        GameTooltip:AddLine("Choose an action-bar slot in Setup → Other keys to show its cooldown.", 0.76, 0.8, 0.84, true)
     end
     GameTooltip:AddLine(T.CommandName(button.command) .. "   ·   " .. T.Short(button.input), 1, 1, 1)
     if slot then
@@ -368,7 +380,7 @@ local function paintSpellPress(b)
     local down = b.spellMouseDown or (b.pressChord and heldSpells[b.pressChord] and heldSpells[b.pressChord] == b.press)
         or (b.snap and heldSpells[b.snap.output] and heldSpells[b.snap.output] == b.command)
     b.spellPushed:SetShown(not not down)
-    b.tartarusBezel:SetShown(not down and not b.roundThumb)
+    b.tartarusBezel:SetShown(not T.char.cleanMode and not down and not b.roundThumb)
 end
 
 function T.SpellBindingPressed(chord, name, down)
@@ -562,7 +574,16 @@ local function configure(b, panel, id, p, key, layer, x, y, direct, scale)
         else b.hotkey:SetPoint("TOPRIGHT",-2,-2) end
     end
     configureSpellPress(b)
-    T.DrawFingerGuide(b, p, key)
+    if b.spellPushed then
+        if T.char.cleanMode then
+            if not b.cleanPress then b.cleanPress=b.spellPushed:GetAtlas() or "UI-HUD-ActionBar-IconFrame-Down" end
+            b.spellPushed:SetColorTexture(0,0,0,.32)
+        elseif b.cleanPress then
+            b.spellPushed:SetAtlas(b.cleanPress)
+            b.cleanPress=nil
+        end
+    end
+    T.StyleButtonFace(b, p, key)
     if spellButtons[b] then paintSpellPress(b) end
     b:Show()
     paint(b)
@@ -642,7 +663,7 @@ function T.LayoutThumbPanel(visible, preview)
             local view = thumbView(panel, nil, id, p, key, layer, i)
             local cell = T.EditPreviewCell(panel, view.col*SIZE, view.row*SIZE, view.scale*SIZE, view.entry.command)
             T.ShowKeypadLegend(cell, T.KeypadLegend(p, key, layer, T.Input(id,p,key), true))
-            T.DrawFingerGuide(cell, p, key)
+            T.StyleButtonFace(cell, p, key)
             T.AttachButtonView(view, cell)
         end
         return
@@ -696,7 +717,7 @@ function T.LayoutBars(visible, preview)
             local input = T.Input(id, p, key)
             local tile = T.EditPreviewCell(panel, cellX, cellY, view.scale*SIZE, command, commandMarks[command], T.IsDpadControl(key))
             T.ShowKeypadLegend(tile, T.KeypadLegend(p, key, layer, input, true))
-            T.DrawFingerGuide(tile, p, key)
+            T.StyleButtonFace(tile, p, key)
             T.AttachButtonView(view, tile)
         else
             n = n + 1

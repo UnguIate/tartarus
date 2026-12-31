@@ -42,7 +42,7 @@ function T.MakePadCalibration(editor,parent,card)
         if not p or not p.pad or not ways then
             for _,c in pairs(cells) do c:Hide() end
             step:SetText("D-pad is off")
-            hint:SetText("Choose 4-way or 8-way in Keybindings to calibrate this preset.")
+            hint:SetText("Choose 4-way or 8-way in Setup to calibrate this preset.")
             note:SetText("")
             start.label:SetText("Start calibration")
             for _,button in ipairs({start,save,reset}) do T.Mark(button,false,false) end

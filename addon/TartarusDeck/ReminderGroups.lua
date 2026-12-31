@@ -23,7 +23,7 @@ function T.PaintWatchTitles(restyle)
             for _,p in ipairs(group) do
                 if p:IsShown() then
                     anchor=anchor or p
-                    local x,y=p.layoutX,p.layoutY+math.max(0,p.borderReserve or 0)*unit()
+                    local x,y=p.layoutX,p.layoutY
                     left=math.min(left or x,x)
                     right=math.max(right or x,x+p:GetWidth()*p.zoom)
                     top=math.max(top or y,y)
@@ -267,7 +267,6 @@ local function scaleGroup(drag,factor,corner)
     for _,m in ipairs(drag.members) do
         local p=m.panel
         T.SaveClusterPlacement(p,ax+(m.left-ax)*factor,-(ay+(m.top-ay)*factor),m.zoom*factor)
-        T.PreparePanelBorder(p)
     end
     drag.factor=factor
     storeMembers(drag)

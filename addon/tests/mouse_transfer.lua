@@ -1,4 +1,4 @@
--- A single drop changes membership, geometry, inherited artwork and Undo together.
+-- A single drop changes membership, geometry and Undo together.
 local scene=assert(loadfile("tests/fixtures/ui.lua"))()
 local T=scene:Load()
 T.Refresh()
@@ -66,10 +66,8 @@ local from,to=panel(1),panel(4)
 T.SaveClusterPlacement(from,-310,201,.8);T.SaveClusterPlacement(to,147,210,1.15)
 T.EditButtonView(slots()[1].view,"scale",1.5)
 T.EditButtonView(slots()[5].view,"hidden",true)
-local srcKey=from.clusterKey
-T.SetPanelBorderPolicy(srcKey,"always");T.SetBorderArtwork(srcKey,"resting","Laurel")
-T.char.panelBorder.includedAlways=T.char.panelBorder.includedAlways or {}
-T.char.panelBorder.includedAlways[srcKey]=true
+T.SetPanelBorderMode("all")
+T.ChooseBorderArtwork(nil,"resting","Laurel")
 local originalSaved=copy(T.char)
 local initial=geometry()
 local edit,drop=candidate(1,4,initial[5].x,initial[5].y)
@@ -86,13 +84,12 @@ assert(commit(edit,drop));compare(initial,1,drop)
 assert(not T.MouseGroupRoster().groups[source] and slots()[1].group==destination)
 assert(T.MouseGroupRoster().groups[destination].name=="Healing")
 near(panel(1).layoutX,to.layoutX);near(panel(1).layoutY,to.layoutY)
-assert(T.GetBorderArtworkChoice(srcKey,"resting")==nil)
+assert(not panel(1).border and T.GetBorderArtwork(nil,"resting")=="Laurel")
 -- Re-read persisted settings without any in-memory undo record identity.
 T.char=copy(T.char);T.Refresh();compare(initial,1,drop)
 assert(T.UndoAutoArrange());compare(initial)
 assert(slots()[1].group==source and T.MouseGroupRoster().groups[source].name=="Equipment")
-assert(T.GetPanelBorderPolicy(srcKey)=="always" and T.GetBorderArtworkChoice(srcKey,"resting")=="Laurel")
-assert(T.char.panelBorder.includedAlways[srcKey]);sameSaved(T.char,originalSaved,"character")
+sameSaved(T.char,originalSaved,"character")
 -- Give the loose Mouse panel a separate receiving row. Unrelated slots retain
 -- their positions and membership when this previously ungrouped row is joined.
 local root=panel(2)
@@ -109,6 +106,22 @@ local ok,id=commit(edit,drop);assert(ok and id>0 and slots()[1].group==id)
 assert(slots()[2].group==id and slots()[3].group==id)
 for i=7,12 do assert(slots()[i].group==0) end
 compare(before,1,drop);assert(T.UndoAutoArrange());compare(before)
+-- Legacy records interleaved three obsolete style fields for each group.
+-- Only their actual members and placements should be restored on reload.
+edit,drop=candidate(1,3,before[3].x,before[3].y)
+assert(commit(edit,drop))
+T.char=copy(T.char)
+local legacy=T.char.autoArrangeUndo.mousePull
+assert(legacy.version==2 and legacy.transfer and legacy.loose and legacy.donor>0)
+legacy.version=nil
+for _,values in ipairs({legacy.before,legacy.after}) do
+    values[14],values[10],values[9],values[8]=values[8],values[7],values[6],values[5]
+    values[5],values[6],values[7]="always",true,{active="Fantasy"}
+    values[11],values[12],values[13]="never",true,{resting="Simple"}
+end
+T.Refresh()
+assert(T.UndoAutoArrange());compare(before)
+assert(not T.char.panelBorder.overrides and T.GetBorderArtwork(nil,"resting")=="Laurel")
 -- Two loose islands on the same root are separate destinations. The donor
 -- island's remaining members stay ungrouped, and the receiving row is promoted.
 edit=assert(T.BeginMousePull(slots()[7].view))

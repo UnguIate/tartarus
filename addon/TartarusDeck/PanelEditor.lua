@@ -101,14 +101,20 @@ local function makeGrid(parent, inspector, sources)
         b.sourceBadge=T.Text(b,"GameFontNormalSmall","",2,3)
         b.icon = b:CreateTexture(nil,"ARTWORK")
         b.icon:SetAllPoints(); b.icon:SetTexCoord(0.07,0.93,0.07,0.93); b.icon:SetAlpha(0.62)
-        b:SetScript("OnEnter",function(self)
+        local function tooltip(self,location)
             GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
             GameTooltip:AddLine(self.description,1,1,1)
             if self.sourceDetail then GameTooltip:AddLine(self.sourceDetail,.75,.88,.87,true) end
-            GameTooltip:AddLine("Click to edit. Drop an ability onto an action slot. Right-click for advanced sources.",0.6,0.86,0.76,true)
+            GameTooltip:AddLine(self.key and "Click to change the binding or learn input." or "Click to edit this position.",.6,.86,.76,true)
+            GameTooltip:AddLine("Right-click for action sources.",.6,.86,.76,true)
+            if location then GameTooltip:AddLine(location,1,.83,.42,true) end
             GameTooltip:Show()
+        end
+        b:SetScript("OnEnter",function(self)
+            if self.key then T.StartBindingLocator(self,"Panels",self.key,self.layer,tooltip)
+            else tooltip(self) end
         end)
-        b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+        b:SetScript("OnLeave",function(self) T.StopBindingLocator(self); GameTooltip:Hide() end)
         return b
     end
     function grid:Update(zone, index, id, p)
@@ -122,10 +128,10 @@ local function makeGrid(parent, inspector, sources)
         for i=1,cols*rows do
             local b = self.tiles[i] or newTile(i)
             self.tiles[i] = b
-            T.PlacePreviewCell(b,left+((i-1)%cols)*pitch,-top-math.floor((i-1)/cols)*pitch,pitch-2)
+            T.PlacePreviewCell(b,left+((i-1)%cols)*pitch,-top-math.floor((i-1)/cols)*pitch,T.char.cleanMode and pitch or pitch-2)
             local key = keys[i]
             local action,command=T.ZoneCellSource(zone,i,key,id,p)
-            b.command=command
+            b.key,b.layer,b.command=not zone.bar and key or nil,zone.layer,command
             local label
             if key then
                 used = used+1
@@ -157,7 +163,7 @@ local function makeGrid(parent, inspector, sources)
             b.description = (key or explicit) and ((key and (zone.bar and ("Slot "..key) or T.KeyName(key)) or "Panel button").." · "..T.CommandName(command)) or "Empty cell"
             b.label:SetText(pitch >= 19 and (label or "+") or "")
             T.SetFaceTexture(b.icon,T.FaceInfo(command),command)
-            T.DrawFingerGuide(b, p, not zone.bar and key)
+            T.StyleButtonFace(b, p, not zone.bar and key)
             b.fill:SetColorTexture(key and 0.16 or 0.075,key and 0.25 or 0.105,key and 0.28 or 0.125,1)
             b:Show()
         end
@@ -214,6 +220,7 @@ function T.MakePanelEditor(e, page, card, modal, menuButton)
 
     T.Text(details,"GameFontNormalSmall","ZONE NAME",16,12)
     local name=T.StyleUIText(CreateFrame("EditBox",nil,details,"InputBoxTemplate"))
+    ui.zoneName=name
     name:SetSize(147,26); name:SetPoint("TOPLEFT",details,"TOPLEFT",20,-34)
     name:SetAutoFocus(false); name:SetMaxLetters(32)
     local function rename() local value=name:GetText(); name:ClearFocus(); edit("name",value); T.UpdateEditor() end
@@ -362,14 +369,10 @@ function T.MakePanelEditor(e, page, card, modal, menuButton)
     line:SetColorTexture(0.21,0.29,0.32); line:SetHeight(1)
     line:SetPoint("TOPLEFT",16,-191); line:SetPoint("TOPRIGHT",-16,-191)
     local watchTitle=T.Text(other,"GameFontNormalLarge","Cooldown reminders",16,207)
-    T.Text(other,"GameFontHighlightSmall","Pin abilities from layers you want to track between modifier presses.",16,239)
-    local choose=T.Control(other,"Choose reminders",16,266,151,30,function()
-        e.bindingSource="Keypad"; T.char.editorTab="Keybindings"; T.UpdateEditor()
-    end)
-    tip(choose,"Choose reminders","Select a layer and a key in Keybindings, then click Pin cooldown reminder.")
-    local arrange=T.Control(other,"Place reminders",174,266,143,30,function() T.ToggleArrangement(true) end)
+    T.Text(other,"GameFontHighlightSmall","Click a key in the Focus preview and choose Pin cooldown reminder.",16,239)
+    local arrange=T.Control(other,"Place reminders",16,266,227,30,function() T.ToggleArrangement(true) end)
     tip(arrange,"Place reminders","Drag each reminder anywhere in Arrange panels. All pinned reminders appear while arranging.")
-    ui.reminderOptions=menuButton(other,"Reminder options",324,266,167,T.OpenWatchOptions)
+    ui.reminderOptions=menuButton(other,"Reminder options",253,266,238,T.OpenWatchOptions)
     local off=card(page,20,118,1000,152)
     T.Text(off,"GameFontNormalLarge","How do you move your character?",18,18)
     local guide=T.Text(off,"GameFontHighlight","Choose Analog preset above if you steer with your thumbstick. Choose ESDF or WASD if you move with those keys.",18,60)
@@ -379,7 +382,6 @@ function T.MakePanelEditor(e, page, card, modal, menuButton)
     function ui:Update(id,p)
         sources:RefreshContext()
         picker:RefreshContext()
-        self.inspector:RefreshContext()
         profile = p
         local layout=T.char.layout
         local native=layout=="native"
@@ -412,7 +414,7 @@ function T.MakePanelEditor(e, page, card, modal, menuButton)
             T.Mark(self.rowGap,false,not not canAlign)
             self.rowGap.label:SetText("Zone gap · "..T.ZoneRowGap().." px")
         end
-        contextTitle:SetText(native and "Show each modifier in its own zone." or "Hold a modifier to change the keys on one panel.")
+        contextTitle:SetText(native and (zone and zone.bar and "Click a button to change its action source." or "Click a key in the preview to change its binding or learn input.") or "Hold a modifier to change the keys on one panel.")
         if not native then
             local d=T.char.dynamic
             for layer,b in pairs(self.layerButtons) do T.Mark(b,T.DynamicLayers()[layer]) end

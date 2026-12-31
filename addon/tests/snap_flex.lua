@@ -86,7 +86,7 @@ function widget:SetCooldownFromDurationObject(duration) self.duration = duration
 for _, file in ipairs({"Layout","Zones","Bindings","Bars","NativeBars","MouseBindings","EditMode","Typography","ReminderGroups","Dynamic","SnapFlex"}) do
     assert(loadfile("TartarusDeck/" .. file .. ".lua"))("TartarusDeck",T)
 end
-T.Refresh, T.Say, T.DrawFingerGuide = noop, noop, noop
+T.Refresh, T.Say, T.StyleButtonFace = noop, noop, noop
 T.db, T.char = {}, {active="off"}
 T.InitProfiles(T.db)
 local p = T.db.wow

@@ -27,9 +27,8 @@ local function countChanges(region)
     end
 end
 countChanges(dial);countChanges(dial.restDot)
-for _,mark in ipairs(dial.markers) do
-    countChanges(mark.ray);countChanges(mark.dot);countChanges(mark.text)
-end
+countChanges(dial.out.dot);countChanges(dial.facingPointer)
+countChanges(dial.plate);countChanges(dial.guides)
 local angle=S.Angle
 S.Angle=function(...) bearings=bearings+1;return angle(...) end
 local function tick() hud.scripts.OnUpdate(hud,1/60) end
@@ -37,37 +36,25 @@ tick()
 writes,bearings=0,0
 for i=1,120 do tick() end
 local steadyWrites,steadyBearings=writes,bearings
-out.rawAxes[1]=-.3
+local input=mapped.sticks[1]
+input.x=-.3
 tick()
-assert(dial.out.nx<0 and writes>steadyWrites and dial.out.text:GetText():find("-",1,true))
+assert(dial.out.nx<0 and writes>steadyWrites)
 -- Rendering shortcuts still honour a settings change while a vector stays put.
-T.char.hideCircleLabels=true;T.SyncDirectionCircle()
-assert(not dial.out.text:IsShown())
-T.char.hideCircleLabels=nil;T.SyncDirectionCircle()
-assert(dial.out.text:IsShown())
-T.char.circleAtRest=nil;raw.rawAxes={0,0};out.rawAxes={0,0};tick()
+S.SetCircleBorder("eight");assert(dial.guides:IsShown())
+S.SetCircleBorder("none");assert(not dial.guides:IsShown())
+T.char.circleAtRest=nil;input.len=0;tick()
 assert(not dial:IsShown())
 writes=0
 for i=1,120 do tick() end
 local hiddenWrites=writes
 raw.rawAxes={0,-.001};tick()
-assert(dial.raw.dot:IsVisible() and not dial.out.dot:IsVisible())
-T.char.stickCircle="corrected";tick()
-assert(not dial:IsVisible(),"A hidden physical marker must not wake the corrected-only HUD")
-out.rawAxes={.001,0};tick()
-assert(dial.out.dot:IsVisible() and dial.out.ray:IsVisible())
-T.char.stickCircle="both"
-out.rawAxes={.7,-.5};tick();assert(dial:IsShown() and dial.out.nx>0)
-S.SetCircleTheme("needle");selections=0
+assert(not dial:IsVisible(),"The mapped stick is still neutral")
+input.x,input.y,input.len=.001,0,.001;tick()
+assert(dial.out.dot:IsVisible() and dial.out.nx>0)
+S.SetCircleTheme("lance");selections=0
 for i=1,120 do tick() end
 local pointerPolls=selections
-assert(S.SetCircleAnimation("pulse"))
-tick()
-local glow=dial.out.fx
-local firstAlpha=glow:GetAlpha()
-tick()
-assert(glow:IsVisible() and glow:GetAlpha()~=firstAlpha, "steady direction must still animate")
-assert(S.SetCircleAnimation("off"))
 
 local callbacks={}
 C_Timer={After=function(_,fn) callbacks[#callbacks+1]=fn end}

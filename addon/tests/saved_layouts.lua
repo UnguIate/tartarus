@@ -23,15 +23,18 @@ local function saveAs(name)
     assert(T.GetSavedLayout(name),lib.feedback:GetText())
 end
 assert(not lib.load.enabled and not lib.hudToggle.enabled)
-p.fingers={[1]=false,[9]="Ring"}
+T.char.cleanPanelBorder={mode="active",activeStyle="Line",activeWidth=3}
 p.watchSlots={Shift2=7}
 T.char.buttonEdits={NativeBase={[1]={scale=1.2}}}
 T.char.clusterLayout.NativeBase={x=30,y=11,scale=.8}
+T.char.circleStrafeCue=true
 saveAs("Analog compact")
 local compact=T.GetSavedLayout("Analog compact")
 assert(not compact.bindings and not compact.hud)
 assert(compact.panels.clusterLayout.NativeBase.x==30)
 T.char.clusterLayout.NativeBase.x=75
+T.char.circleStrafeCue=nil
+T.char.cleanPanelBorder.mode="all"
 assert(T.EditZone(1,"preset","full"))
 p.showModifierNames=true
 p.watchSlots.Shift2=8
@@ -42,10 +45,12 @@ assert(compact.panels.clusterLayout.NativeBase.x==30 and compact.display.watchSl
 assert(not T.SaveNamedLayout("Analog full",false,false))
 assert(not T.SaveNamedLayout("|cffff0000",false,false))
 assert(T.LoadNamedLayout("Analog compact",false,true))
+assert(T.StickAngle.CentrePointer() and T.char.cleanPanelBorder.mode=="active")
 assert(T.char.clusterLayout.NativeBase.x==30 and not p.showModifierNames)
-assert(p.inputs[2]=="F7" and p.watchSlots.Shift2==7 and p.fingers[1]==false)
+assert(p.inputs[2]=="F7" and p.watchSlots.Shift2==7)
 p.inputs[2]="F8"
 assert(T.LoadNamedLayout("Analog full",false,true))
+assert(not T.StickAngle.CentrePointer() and T.char.cleanPanelBorder.mode=="all")
 assert(p.inputs[2]=="F7" and p.showModifierNames and T.char.clusterLayout.NativeBase.x==75)
 local selected="Analog full"
 assert(T.TogglePresetLayout(selected))

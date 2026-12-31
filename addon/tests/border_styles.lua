@@ -9,6 +9,10 @@ for _,style in ipairs(T.borderStyles) do
     assert(T.borderStyleLabels[style] and not ids[style]); ids[style]=true
     T.DrawClusterBorder(preview,"Gold",2,0,style)
     assert(T.GetBorderStyle()==before and preview.border.style==style)
+    if style=="Line" then
+        assert(preview.border.outerPixels==0 and preview.border.edges[1]:IsShown())
+        for i=2,4 do assert(not preview.border.edges[i]:IsShown()) end
+    end
 end
 local atlasTiles={Sentinel={0,0},Runic={.5,0},Verdant={0,.5},Sunforged={.5,.5}}
 local motifs={"Bloom","Wildfire","Tempest","Regalia","Starlight","Paws","Ironmaw","Circuit","Flint"}
@@ -62,7 +66,7 @@ for _,style in ipairs(sequence) do
 end
 -- The motif is readable at HUD size and keeps its shape at every zoom.
 for _,size in ipairs({{"Small",32},{"Medium",44},{"Large",56},{"Grand",80}}) do
-    T.SetFantasyCornerSize(size[1])
+    T.char.fantasyCornerSize=size[1] -- Existing corner sizing survives upgrades.
     for _,scale in ipairs({.75,1,1.7}) do
         live:SetSize(280,160);live:SetScale(scale)
         T.DrawClusterBorder(live,"Gold",2,0,"Paws")

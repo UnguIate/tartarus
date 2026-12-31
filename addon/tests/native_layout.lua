@@ -28,7 +28,7 @@ for _, cols in ipairs({2, 3, 4, 6}) do
     local plan = T.NativePlan("wow", db.wow, cols)
     local occupied = {}
     for i, cell in ipairs(plan.mouse) do
-        assert(cell.command == reference[i].command and cell.label == reference[i].label and cell.guideKey == "Mouse"..i)
+        assert(cell.command == reference[i].command and cell.label == reference[i].label and cell.mouseSlot == i)
         assert(plan.buttons[cell.command] == cell)
         assert(cell.col >= 0 and cell.col < cols and cell.row >= 0 and cell.row < 12/cols)
         local index = cell.row*cols + cell.col

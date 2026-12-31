@@ -20,7 +20,7 @@ local function footprint(p)
     return p.layoutX+dx*p.zoom,p.layoutY-dy*p.zoom,w*p.zoom,h*p.zoom
 end
 local function checkRow(order,wanted,preview)
-    local outside=T.GetPanelBorderMode()=="off" and 0 or math.max(0,T.BorderOutset(math.max(T.GetBorderWidth("resting"),T.GetBorderWidth("active")),T.GetActiveZoneBorderGap()))
+    local outside=T.PanelBorderOutset("NativeBase",true)
     local pixel=PixelUtil.GetPixelToUIUnitFactor()/UIParent:GetEffectiveScale()
     local firstTop,previous
     for _,id in ipairs(order) do
@@ -35,11 +35,11 @@ end
 T.char={layout="native",activeZoneBorders={native="Gold"},activeZoneBorderWidths={native=2},activeZoneBorderGaps={native=0},
     clusterBorders={default={finish="Silver",width=1}}}
 assert(T.GetPanelBorderMode()=="all" and T.GetActiveZoneColour()=="Gold")
-assert(T.GetBorderWidth("resting")==2 and T.GetBorderWidth("active")==2 and T.GetActiveZoneBorderGap()==0)
+assert(T.GetBorderWidth("resting")==2 and T.GetBorderWidth("active")==2)
 T.char={layout="dynamic",panelModesVersion=1,activeZoneBorders={focusPanel="Violet"}}
 assert(T.GetPanelBorderMode()=="active" and T.GetActiveZoneColour()=="Violet")
-assert(T.GetBorderWidth("resting")==3 and T.GetBorderWidth("active")==3 and T.GetActiveZoneBorderGap()==4)
-T.char={layout="native",clusterBorders={NativeShift={finish="Off"}}}; assert(T.GetPanelBorderMode()=="off")
+assert(T.GetBorderWidth("resting")==3 and T.GetBorderWidth("active")==3)
+T.char={layout="native",clusterBorders={NativeShift={finish="Off"}}}; assert(T.GetPanelBorderMode()=="active")
 T.char={layout="native",clusterBorders={NativeShift={finish="Silver",width=1},NativeAlt={finish="Gold",width=3}}}
 assert(T.GetPanelBorderMode()=="all" and T.GetBorderWidth("resting")==3 and T.GetBorderWidth("active")==3)
 T.char={layout="native",panelModesVersion=1}; T.InitPanelModes(T.char)
@@ -47,7 +47,7 @@ assert(not T.char.fourZoneStarter and not T.char.panelTitles)
 T.char={active="wow",bars=true,mouseColumns=4}
 T.InitZones(T.char); T.InitPanelModes(T.char)
 assert(T.char.fourZoneStarter and T.char.panelTitles=="all")
-assert(T.GetPanelBorderMode()=="active" and T.GetBorderWidth("resting")==2 and T.GetBorderWidth("active")==2 and T.GetActiveZoneBorderGap()==0)
+assert(T.GetPanelBorderMode()=="active" and T.GetBorderWidth("resting")==2 and T.GetBorderWidth("active")==2)
 PixelUtil.GetPixelToUIUnitFactor=function() return 0.8 end
 UIParent:SetScale(0.85); UIParent:SetSize(620,650); T.Refresh()
 assert(not T.nativeIssue and panel("Base").zoom<1)
@@ -85,13 +85,13 @@ assert(T.ZoneRowGap()==0)
 local inCombat=false
 function InCombatLockdown() return inCombat end
 inCombat=true; T.AlignZoneRow(32); checkRow(order,0); assert(T.ZoneRowGap()==0); inCombat=false
-T.SetPanelBorderMode("all"); T.SetBorderStyle("Fantasy"); T.SetActiveZoneBorderGap(-8)
+T.SetPanelBorderMode("all"); T.SetBorderStyle("Fantasy")
 choose(e.rowGap,"2 px"); checkRow(order,2); checkExtras()
 T.SetTitleGap(12)
 for _,id in ipairs(order) do
     local p=panel(id); local title=p.layerTitles[1]
     local _,_,_,_,y=title:GetPoint(1)
-    near(y*title:GetEffectiveScale()/PixelUtil.GetPixelToUIUnitFactor(),12)
+    near(y*title:GetEffectiveScale()/PixelUtil.GetPixelToUIUnitFactor(),12+p.borderReserve)
 end
 
 EditModeManagerFrame=CreateFrame("Frame",nil,UIParent)

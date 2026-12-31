@@ -57,10 +57,12 @@ local original,other={[1]="spell",[2]=123},T.MouseFishingTarget(1).slot
 actions[other]=original
 T.Refresh();T.OpenPanels()
 local e=TartarusDeckEditor
-scene:Click("Keybindings");scene:Click("Mouse",e.pages.Keybindings)
+scene:Click("Setup");scene:Click("Mouse",e.pages.Setup)
+assert(not e.mouseFishing:IsVisible() and not e.mouseShiftClick:IsVisible())
+scene:Click("More tools",e.pages.Setup)
 click(e.mouseFishing)
 menu["Select an empty mouse slot"]["Shift 1"].run()
-assert(e.guideMouseIndex==4)
+assert(e.selectedMouseIndex==4)
 click(e.mouseFishing)
 assert(menu["Other saved equipment sets"]["Set · Shield"])
 local addPole=menu["Pole · "..poleName].run

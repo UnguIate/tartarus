@@ -23,7 +23,7 @@ local function has(r,i,id) assert(r.slots[i].group==id) end
 
 T.Refresh(); T.OpenPanels()
 local e=TartarusDeckEditor
-scene:Click("Keybindings"); scene:Click("Mouse")
+scene:Click("Setup"); scene:Click("Mouse",e.pages.Setup)
 scene:Click("Manage groups…")
 local f=e.groupEditor
 assert(f:IsVisible() and not f.create.enabled and not f.dissolve.enabled)

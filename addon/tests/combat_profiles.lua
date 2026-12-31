@@ -129,9 +129,43 @@ local function active(id)
 end
 active("wow")
 assert(not picker:IsVisible() and GetBindingAction("W",true) ~= "MOVEFORWARD")
-click(menu, "RightButton")
+-- The menu must use the secure right-click picker, leaving its profile
+-- buttons available if combat starts between opening and choosing a mode.
+local originalTraining,choices,started=T.StartTraining
+MenuUtil={CreateContextMenu=function(owner,build)
+    assert(owner:IsVisible() and picker:IsVisible() and not combat)
+    choices={}
+    function choices:CreateButton(name,fn) self[name]=fn end
+    build(owner,choices)
+end}
+T.StartTraining=function(mode)
+    assert(not combat and not picker:IsVisible() and not TartarusDeckEditor)
+    started=mode or "guided"
+end
+local priorWrites=writes
+for label,mode in pairs({["Highlight only"]="panels",Guided="guided",Hard="hard"}) do
+    click(menu,"RightButton")
+    local train=scene:Click("Training",picker)
+    assert(train.parent.attrs["rule-visibility"]=="[combat] hide; show")
+    assert(train:GetHeight()==25 and train.parent:GetHeight()>=54)
+    assert(not TartarusDeckEditor and picker:IsVisible())
+    assert(choices[label])()
+    assert(started==mode and not picker:IsShown() and writes==priorWrites)
+    started=nil
+end
+click(menu,"RightButton")
+scene:Click("Training",picker)
+click(menu,"RightButton")
+choices.Hard()
+assert(not started and not picker:IsShown())
+click(menu,"RightButton")
+local training=scene:Click("Training",picker)
 combat = true
 event("PLAYER_REGEN_DISABLED")
+training.scripts.OnClick(training,"LeftButton")
+choices["Highlight only"]()
+assert(not started and picker:IsVisible() and writes==priorWrites)
+T.StartTraining=originalTraining
 choose("dpad") -- The picker can already be open when combat starts.
 active("dpad")
 assert(not picker:IsVisible() and GetBindingAction("W",true)=="MOVEFORWARD" and GetBindingAction(",",true)~="")

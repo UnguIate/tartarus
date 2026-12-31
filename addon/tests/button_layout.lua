@@ -71,21 +71,18 @@ choose(editor.borderRows.resting.artwork,"Fantasy");choose(editor.borderRows.act
 choose(editor.borderRows.active.colour,"Gold")
 choose(editor.borderRows.active.width,"2 px")
 local base,shift=TartarusDeckNativeBase,TartarusDeckNativeShift
-for _,pair in ipairs({{"Small",32},{"Medium",44},{"Large",56},{"Grand",80}}) do
-    choose(editor.cornerSize,pair[1])
-    assert(T.FantasyCornerSize()==pair[1])
+do
+    assert(T.FantasyCornerSize()=="Large")
     local m=base.border
     local px=PixelUtil.GetPixelToUIUnitFactor()/m:GetEffectiveScale()
     local art=m.art
     local c=art.corners[1]
-    near(c.clasp:GetWidth()/px,pair[2]/4)
-    near((c.clasp:GetWidth()+c.horizontal:GetWidth())/px,math.min(pair[2],base:GetWidth()/(2*px)+m.outerPixels))
+    near(c.clasp:GetWidth()/px,56/4)
+    near((c.clasp:GetWidth()+c.horizontal:GetWidth())/px,math.min(56,base:GetWidth()/(2*px)+m.outerPixels))
     near(art.rails[1]:GetHeight()/px,2)
     near(art.rails[2]:GetWidth()/px,2)
-    near(m.outerPixels,T.GetActiveZoneBorderGap()+4)
+    near(m.outerPixels,4)
 end
-choose(editor.borderRows.resting.artwork,"Simple"); assert(editor.cornerSize:IsVisible())
-choose(editor.borderRows.resting.artwork,"Fantasy");choose(editor.borderRows.active.artwork,"Fantasy"); assert(T.FantasyCornerSize()=="Grand")
 scene:Click("Labels & layout"); click(editor.tartarusLabels)
 for n=1,27 do assert(T.KeypadLegend(T.db.wow,n,"Base",nil)==tostring(n)) end
 assert(T.KeypadLegend(T.db.wow,9,"Shift",nil)=="S-9")
@@ -184,7 +181,6 @@ T.char.active="wow"; T.char.layout="native"; T.Refresh()
 assert(not T.nativeIssue)
 v=item(base,2); near(v.scale,1.4)
 combat=true; T.EditButtonView(v,"scale",2); near(v.scale,1.4)
-local old=T.FantasyCornerSize(); T.SetFantasyCornerSize("Small"); assert(old==T.FantasyCornerSize())
 combat=false; T.char.bars=false; T.Refresh()
 assert(not base:IsShown() and v.face:GetAlpha()==0.83)
 print("Corner sizes, labels, slot changes, keyboard and mouse geometry, hidden recovery, secure pages and saved settings passed.")

@@ -7,7 +7,7 @@ local function center(saved)
 end
 
 -- A saved appearance may precede a direction mode or even the first live frame.
-assert(S.CircleTheme().id=="clean" and S.CircleScale()==1 and not TartarusDeckStickCompass)
+assert(S.CircleTheme().id=="chevron" and S.CircleScale()==1 and not TartarusDeckStickCompass)
 assert(S.SetCircleScale(1.5) and not TartarusDeckStickCompass)
 near(S.CircleScale(),1.5)
 local saved=T.char.clusterLayout.StickCompass
@@ -17,51 +17,46 @@ S.SetCircleScale(5); near(S.CircleScale(),2.5)
 local xx,yy=center(saved); near(x,xx); near(y,yy)
 S.SetCircleScale(.25); near(S.CircleScale(),.5)
 xx,yy=center(saved); near(x,xx); near(y,yy)
-assert(not S.SetCircleTheme("missing") and S.CircleTheme().id=="clean")
+assert(not S.SetCircleTheme("missing") and S.CircleTheme().id=="chevron")
 local small=S.CreateCirclePreview(UIParent,42)
 local large=S.CreateCirclePreview(UIParent,142)
-assert(not small.scripts.OnUpdate and not small.raw.text and not large.out.text)
+assert(not small.scripts.OnUpdate and not small.raw and not large.out.text)
 local nodes=#scene.nodes
 local visited={}
+assert(#S.CircleThemes==3)
 for _,theme in ipairs(S.CircleThemes) do
     assert(S.SetCircleTheme(theme.id))
     small:Refresh(theme.id); large:Refresh(theme.id)
-    local key=theme.pointerOnly and ("arrow"..theme.arrow) or table.concat(small.plate.texCoord,",")
+    local key=theme.tile and table.concat(small.plate.texCoord,",") or tostring(theme.arrow)
     assert(not visited[key]); visited[key]=true
     assert(small.theme==theme and S.CircleTheme()==theme)
-    assert(small.plate.texture:match("CompassFaces$") and small.out.dot.texture:match(theme.pointerOnly and "CompassArrowheads$" or "CompassPointers$"))
-    for i,m in ipairs(small.markers) do
-        local other=large.markers[i]
-        near(m.dot:GetWidth()/other.dot:GetWidth(),42/142)
-        local _,_,_,sx,sy=m.dot:GetPoint(1)
-        local _,_,_,lx,ly=other.dot:GetPoint(1)
-        near(sx,lx*42/142); near(sy,ly*42/142)
-        if m.dot:IsShown() then
-            local width=theme.pointerOnly and .25 or .125
-            local height=theme.pointerOnly and .5 or .25
-            for corner=1,8,2 do
-                assert(math.abs(m.dot.texCoord[corner]-m.u)<=width/2)
-                assert(math.abs(m.dot.texCoord[corner+1]-m.v)<=height/2)
-            end
-        end
+    assert(small.plate.texture:match("CompassFaces$") and small.out.dot.texture:match("CompassArrowheads$"))
+    local m,other=small.out,large.out
+    near(m.dot:GetWidth()/other.dot:GetWidth(),42/142)
+    local _,_,_,sx,sy=m.dot:GetPoint(1)
+    local _,_,_,lx,ly=other.dot:GetPoint(1)
+    near(sx,lx*42/142); near(sy,ly*42/142)
+    for corner=1,8,2 do
+        assert(math.abs(m.dot.texCoord[corner]-theme.u)<=.125)
+        assert(math.abs(m.dot.texCoord[corner+1]-theme.v)<=.25)
     end
 end
 assert(#scene.nodes==nodes)
 T.char.stickCircle="both"; T.char.circleAtRest=true; T.LayoutDirectionCircle(false)
 local panel=TartarusDeckStickCompass
-assert(panel.dial.theme.id=="lance")
+assert(panel.dial.theme.id=="hairline")
 near(panel.zoom,.5)
 local beforeX=panel.layoutX+58*panel.zoom
 local beforeY=panel.layoutY-58*panel.zoom
 assert(S.SetCircleScale(1.25))
 near(panel.layoutX+58*panel.zoom,beforeX);near(panel.layoutY-58*panel.zoom,beforeY)
-assert(S.SetCircleTheme("grove") and panel.dial.theme.id=="grove")
+assert(S.SetCircleTheme("lance") and panel.dial.theme.id=="lance")
 local sizeLimit=.5
 local combat=InCombatLockdown; function InCombatLockdown() return true end
 assert(not S.SetCircleScale(sizeLimit) and S.CircleScale()==1.25)
 InCombatLockdown=combat
 local a,b
-S.Directions=function() return 0,1,a,b end
+S.ActiveMovement=function() return a,b,"Corrected" end
 local mark=panel.dial.out
 for _,pair in ipairs({{0,1},{1,0},{0,-1},{-1,0},{-.707,.707}}) do
     a,b=pair[1],pair[2]; panel.scripts.OnUpdate(panel,1/60)
@@ -71,9 +66,9 @@ for _,pair in ipairs({{0,1},{1,0},{0,-1},{-1,0},{-.707,.707}}) do
     local u=(uv[1]+uv[7])/2; local v=(uv[2]+uv[8])/2
     local ix=(uv[5]-uv[1])/2;local iy=(uv[3]-uv[1])/2
     local jx=(uv[6]-uv[2])/2;local jy=(uv[4]-uv[2])/2
-    near(u+a*ix-b*iy,(mark.face.theme.tile+.5)/8)
+    near(u+a*ix-b*iy,panel.dial.theme.u)
     assert(v+a*jx-b*jy<v)
 end
-assert(S.SetCircleTheme("clean") and not T.char.circleTheme)
-print("Eight compass faces, filtered pointer coordinates, preview reuse and center-preserving sizing passed.")
+assert(S.SetCircleTheme("chevron") and not T.char.circleTheme)
+print("Three compass styles, filtered pointer coordinates, preview reuse and center-preserving sizing passed.")
 

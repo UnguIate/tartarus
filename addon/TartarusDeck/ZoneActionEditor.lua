@@ -33,9 +33,9 @@ local function bindKeys(zone,first,count,id,p)
         if key then
             local why=T.EditReason(id,p,key,zone.layer)
             if why then return nil,T.KeyName(key).." · "..why end
-            if T.SnapFor(id,key,zone.layer) then return nil,T.KeyName(key).." uses Snap Flex. Edit its press and release bindings in Keybindings." end
+            if T.SnapFor(id,key,zone.layer) then return nil,T.KeyName(key).." uses Snap Flex. Click its preview and choose Snap Flex." end
             if not T.Input(id,p,key) or T.BindingKey(id,p,key)~=key then
-                return nil,T.KeyName(key).." needs a separate input in Keybindings."
+                return nil,T.KeyName(key).." needs a separate input. Click its preview and choose Learn input."
             end
             local source=zone.actions and zone.actions[pos]
             local command=source and T.ZoneActionBinding(source)

@@ -83,11 +83,10 @@ end
 
 local copy,equal=T.CopyMouseSetting,T.SameMouseSetting
 
--- Compare each placement, group and border entry separately. Undo should
+-- Compare each placement and group entry separately. Undo should
 -- survive unrelated edits made after grouping, including another panel moving.
 local function branches(scope)
-    return {{"mouseGroups",scope},{"utilityPositions"},{"clusterLayout"},{"mouseRootFactors"},
-        {"panelBorder","overrides"},{"panelBorder","includedAlways"},{"panelBorder","artwork"}}
+    return {{"mouseGroups",scope},{"utilityPositions"},{"clusterLayout"},{"mouseRootFactors"}}
 end
 
 local function branch(path,create)

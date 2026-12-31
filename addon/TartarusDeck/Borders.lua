@@ -12,10 +12,10 @@ local finishes = {
     Violet = {light = {0.94, 0.87, 1.00}, mid = {0.82, 0.67, 1.00}, shade = {0.62, 0.42, 0.92}},
 }
 local corners = {{"TOPLEFT",1,-1}, {"TOPRIGHT",-1,-1}, {"BOTTOMRIGHT",-1,1}, {"BOTTOMLEFT",1,1}}
-T.borderStyles = {"Simple", "Elaborate", "Fantasy", "Sentinel", "Runic", "Verdant", "Sunforged",
+T.borderStyles = {"Line", "Simple", "Elaborate", "Fantasy", "Sentinel", "Runic", "Verdant", "Sunforged",
     "Bloom", "Wildfire", "Tempest", "Regalia", "Starlight", "Paws", "Ironmaw", "Circuit", "Flint", "Laurel"}
 T.borderStyleLabels = {
-    Simple="Simple · flat outline", Elaborate="Elaborate · bevelled metal", Fantasy="Fantasy · Warcraft metalwork",
+    Line="Line · top edge", Simple="Simple · flat outline", Elaborate="Elaborate · bevelled metal", Fantasy="Fantasy · Warcraft metalwork",
     Sentinel="Sentinel · field hardware", Runic="Runic · crystal sigils",
     Verdant="Verdant · leaf and vine", Sunforged="Sunforged · winged sunburst",
     Bloom="Bloom · floral wreath", Wildfire="Wildfire · flowing flame", Tempest="Tempest · storm and lightning",
@@ -42,68 +42,55 @@ local motifRails = {
 
 function T.StyleHasOriginalColours(style) return motifRails[style]~=nil end
 
-local paletteField={resting="restingBorderPalette",active="activeBorderPalette"}
-
 function T.GetBorderColourMode(role)
     local c=T.char
     if not c then return "finish" end
-    local choice=c[paletteField[role or "resting"]]
+    if c.cleanMode then c=T.PanelBorderSettings() end
+    local choice=c[(role or "resting").."BorderPalette"]
     if choice=="original" or choice=="finish" then return choice end
     return c.originalBorderColours==true and "original" or "finish"
 end
 
-function T.SetBorderColourMode(role,mode)
-    local c=T.char
-    if not c or InCombatLockdown() then return false end
-    if not mode then mode,role=role,nil end -- Original single-palette API sets both states.
-    if mode~="original" and mode~="finish" then return false end
-    if role then
-        if not paletteField[role] then return false end
-        if T.GetBorderColourMode(role)==mode then return true end
-        c[paletteField[role]]=mode
-    else
-        c.originalBorderColours=mode=="original" or nil
-        c.restingBorderPalette,c.activeBorderPalette=nil,nil
-    end
-    T.RefreshClusterBorders()
-    T.UpdateEditor()
-    return true
+function T.LineColour(finish)
+    return unpack((finishes[finish] or finishes.Resting).mid)
 end
 
 function T.BorderHasCorners(style)
     return ornaments[style] ~= nil
 end
 
-T.fantasyCornerSizes = {"Small", "Medium", "Large", "Grand"}
 local cornerReach = {Small=32, Medium=44, Large=56, Grand=80} -- physical pixels along each edge
 
 function T.FantasyCornerSize()
     return cornerReach[T.char.fantasyCornerSize] and T.char.fantasyCornerSize or "Large"
 end
 
-function T.SetFantasyCornerSize(size)
-    if InCombatLockdown() or not cornerReach[size] then return end
-    T.char.fantasyCornerSize = size ~= "Large" and size or nil
-    T.RefreshClusterBorders()
-    T.UpdateEditor()
-end
-
 function T.GetBorderStyle()
+    if T.char.cleanMode then
+        local style=T.PanelBorderSettings().restingStyle
+        return T.borderStyleLabels[style] and style or "Line"
+    end
     if T.borderStyleLabels[T.char.borderStyle] then return T.char.borderStyle end
     return T.char.simpleBorders and "Simple" or "Elaborate"
 end
 
 function T.SetBorderStyle(style)
     if InCombatLockdown() or not T.borderStyleLabels[style] then return end
-    T.char.simpleBorders = nil
-    T.char.borderStyle = style ~= "Elaborate" and style or nil
-    T.Refresh()
+    if T.char.cleanMode then
+        T.PanelBorderSettings().restingStyle=style
+    else
+        T.char.simpleBorders=nil
+        T.char.borderStyle=style~="Elaborate" and style or nil
+    end
+    T.RefreshBorderLayout()
 end
 
 -- The setting measures the inner edge of the line from the button grid in physical pixels.
 -- Ornamented styles have a two-pixel bevel outside the rail.
 function T.BorderOutset(width, gap, style)
-    return gap + width + (T.BorderHasCorners(style or T.GetBorderStyle()) and 2 or 0)
+    style=style or T.GetBorderStyle()
+    if style=="Line" then return 0 end
+    return gap + width + (T.BorderHasCorners(style) and 2 or 0)
 end
 
 local function newBorder(panel)
@@ -192,7 +179,7 @@ local function sizeFantasy(art, reachX, reachY, claspSize, stroke, pixel, illust
         corner.horizontal:SetShown(reachX > clasp)
         corner.vertical:SetShown(reachY > clasp)
         -- Each arm's source art is 3:1. Preserve its hearts and leaves even
-        -- when a narrow utility panel has room for only a short sprig.
+        -- when a narrow panel has room for only a short sprig.
         if reachX>clasp then corner.horizontal:SetSize(reachX-clasp,illustrated and (reachX-clasp)/3 or clasp) end
         if reachY>clasp then corner.vertical:SetSize(illustrated and (reachY-clasp)/3 or clasp,reachY-clasp) end
     end
@@ -217,7 +204,7 @@ end
 
 function T.TintClusterBorder(border, finish, style)
     style = style or border.style
-    local simple, tile = style == "Simple", ornaments[style]
+    local simple, tile = style == "Simple" or style == "Line", ornaments[style]
     local original=motifRails[style]~=nil and T.GetBorderColourMode(finish=="Resting" and "resting" or "active")=="original"
     local metal=finish=="Resting" and T.GetRestingBorderFinish() or finish
     if border.finish==finish and border.materialFinish==metal and border.style==style and border.originalColours==original then return end
@@ -250,7 +237,7 @@ function T.TintClusterBorder(border, finish, style)
         r,g,b=r*railGain,g*railGain,b*railGain
     end
     for i = 1, 4 do
-        border.edges[i]:SetShown(not tile)
+        border.edges[i]:SetShown(not tile and (style~="Line" or i==1))
         border.facets[i]:SetShown(style == "Elaborate")
         border.etches[i]:SetShown(style == "Elaborate")
         if tile then

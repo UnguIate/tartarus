@@ -3,14 +3,14 @@ local _, T = ...
 local characterFields = {
     "layout","bars","second","nativeZones","gridShapes","clusterLayout","nativePositions","fourZoneStarter","zoneSelection",
     "zoneRowGap","position","utilityPositions","buttonEdits","mouseGroups","mouseRootFactors","mouseColumns","dynamic",
-    "simpleBorders","panelBorder","clusterBorders","borderStyle","activeBorderPalette","restingBorderPalette","fantasyCornerSize",
+    "cleanMode","cleanRow","cleanPanelBorder","simpleBorders","panelBorder","clusterBorders","borderStyle","activeBorderPalette","restingBorderPalette","fantasyCornerSize",
     "activeZoneBorders","activeZoneBorderWidths","activeZoneBorderGaps","panelTitles","titleGap","titlePosition","typography",
     "hideUnused","showUnplaced","hideNativeMouse","hideNativePrefixes","hideMouseHotkeys","hideMouseMacros","hideMouseDiagramLabels",
     "hideReminderPrefixes","showReminderTitles","linkPanelSizes","snapReminders","dragReminderGroups","snapPanels","snapButtons",
-    "snapButtonGrid","dragButtonGroups","stickCircle","circleAtRest","circleColour","circleDialOpacity","circleTheme",
-    "hideCircleLabels","hideCircleRays","circleResponse","circleBorder","circleAnimation",
+    "snapButtonGrid","dragButtonGroups","stickCircle","circleAtRest","circleDialOpacity","circleTheme",
+    "circleBorder","circleStrafeCue",
 }
-local visualFields = {"left","keyLabels","numberOffset","showFingers","showModifierNames","fingers","thumbPanel",
+local visualFields = {"left","keyLabels","numberOffset","showModifierNames","thumbPanel",
     "separatePadLayers","watches","watchSlots","thumbIcons"}
 local inputFields = {"inputs","move","pad","padWays","padLayers"}
 

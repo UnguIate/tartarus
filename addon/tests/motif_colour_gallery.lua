@@ -7,8 +7,10 @@ MenuUtil={CreateContextMenu=function(owner,build)
     end}
     build(owner,menu)
 end}
-T.SetSharedBorderPair("Bloom","Bloom")
-T.SetActiveZoneBorder("Gold");T.OpenAppearance("Panel borders")
+T.ChooseBorderArtwork(nil,"resting","Bloom")
+T.ChooseBorderArtwork(nil,"active","Bloom")
+T.SetPanelBorderMode("all")
+T.ChooseBorderColour("active","Gold");T.OpenAppearance("Panel borders")
 local e=TartarusDeckEditor
 local active,resting=TartarusDeckNativeBase,TartarusDeckNativeShift
 local function highlightBase()
@@ -42,8 +44,8 @@ choose("resting","artwork","Laurel");choose("resting","colour","Original colours
 matches("resting",resting);matches("active",active)
 choose("resting","colour","Muted metal")
 assert(T.GetBorderColourMode("active")=="original" and active.border.originalColours)
-T.SetPanelBorderMode("off");choose("active","colour","Mint");assert(T.GetPanelBorderMode()=="off")
-assert(e.activeZoneGap:IsVisible() and e.cornerSize:IsVisible() and e.borderRows.resting.colour:IsVisible() and e.borderRows.active.colour:IsVisible())
+choose("active","colour","Mint");assert(T.GetPanelBorderMode()=="all")
+assert(not e.activeZoneGap and not e.cornerSize and e.borderRows.resting.colour:IsVisible() and e.borderRows.active.colour:IsVisible())
 InCombatLockdown=function() return true end;T.UpdateEditor()
 for _,row in pairs(e.borderRows) do assert(not row.artwork.enabled and not row.colour.enabled and not row.width.enabled) end
 print("Simultaneous previews, chosen resting and active finishes, mixed original palettes and disabled geometry during combat passed.")

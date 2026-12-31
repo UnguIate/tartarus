@@ -87,7 +87,7 @@ function T.PaintWatches(stateOnly)
             local show=not not (valid and (arranging or (texture and (pet or spell or slot and C_ActionBar.HasAction(slot)))))
             if show then
                 b.entry,b.slot,b.spell,b.pet=e,slot,spell,texture and pet
-                b.icon:SetTexture(texture)
+                T.SetDeckIcon(b.icon,texture)
                 T.PaintFaceUsability(b,spell,b.pet,slot)
                 T.SetFaceCooldown(b.cooldown,b.count,slot,spell,true,b.pet)
             end
@@ -175,7 +175,7 @@ function T.LayoutWatches(enabled, preview)
         local short=T.KeypadLegend(p,key,layer,raw,T.char.hideReminderPrefixes) or T.ShortChord(layer,raw,T.char.hideReminderPrefixes)
         panel.watchLayer=layer
         activePanels[#activePanels+1]=panel
-        panel.pinShortcut, panel.borderKey=short,"DynamicWatch"
+        panel.pinShortcut=short
         local pitch=size*zoom
         T.PositionCluster(panel,size,size,x+((n-1)%columns)*pitch,y+math.floor((n-1)/columns)*pitch*(old and -1 or 1),zoom)
         local command=T.FaceCommand(id,p,key,layer)

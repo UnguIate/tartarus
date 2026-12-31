@@ -2,7 +2,6 @@ local _, T = ...
 
 T.activeZoneColours={"Gold","Silver","Mint","Sky blue","Violet","Layer colour"}
 T.activeZoneWidths={1,2,3,4,5}
-T.activeZoneGaps={-8,-6,-4,-2,0,2,4,6,8,12}
 T.titleGaps={0,2,4,6,8,12,16,24}
 local layerColours={Base="Mint",Shift="Gold",Ctrl="Sky blue",Alt="Violet"}
 
@@ -15,6 +14,13 @@ end
 -- Prefer the active layout's highlight and keep the character's existing style and corner art.
 local function settings()
     local ch=T.char
+    if ch.cleanMode then
+        ch.cleanPanelBorder=ch.cleanPanelBorder or {
+            mode="active",colour="Layer colour",activeWidth=3,restingWidth=1,
+            activeStyle="Line",restingStyle="Line",
+        }
+        return ch.cleanPanelBorder
+    end
     if ch.panelBorder then return ch.panelBorder end
     local key=ch.layout=="dynamic" and (ch.panelModesVersion and "focusPanel" or ch.dynamic.mode) or "native"
     local function previous(field)
@@ -38,219 +44,55 @@ local function settings()
     if not contains(T.activeZoneWidths,width) then
         width=active and not ch.fourZoneStarter and 3 or idle and (tonumber(idle.width) or 1) or 2
     end
-    local gap=previous("activeZoneBorderGaps")
-    if not contains(T.activeZoneGaps,gap) then gap=active and not ch.fourZoneStarter and 4 or 0 end
-    ch.panelBorder={mode=idle and "all" or active and "active" or "off",colour=active or "Layer colour",
-        width=contains(T.activeZoneWidths,width) and width or 2,gap=gap}
+    ch.panelBorder={mode=idle and "all" or "active",colour=active or "Layer colour",
+        width=contains(T.activeZoneWidths,width) and width or 2}
     return ch.panelBorder
 end
+T.PanelBorderSettings=settings
 
-function T.CanSetPanelBorderPolicy(panel)
-    return panel and type(panel.clusterKey)=="string" and not panel.directionCircle and not panel.mouseDormant
+function T.GetPanelBorderMode()
+    return settings().mode=="all" and "all" or "active"
 end
 
-function T.PanelBorderKey(panel)
-    if panel.clusterKey=="NativeMouse" and T.MouseBorderKeys then
-        return T.MouseBorderKeys(panel,true) or panel.clusterKey
-    end
-    return panel.clusterKey
+function T.RefreshBorderLayout()
+    if T.char.cleanMode then T.RefreshCleanRow() end
+    T.Refresh()
 end
 
-function T.GetPanelBorderPolicy(key)
-    local overrides=settings().overrides
-    local value=overrides and overrides[key]
-    if value=="always" or value=="never" then return value end
-    return "inherit"
+function T.SetPanelBorderMode(mode)
+    if InCombatLockdown() or (mode~="active" and mode~="all") then return end
+    settings().mode=mode
+    T.RefreshBorderLayout()
 end
 
-local function removeEntry(s,field,key)
-    if s and s[field] and key then
-        s[field][key]=nil
-        if not next(s[field]) then s[field]=nil end
-    end
-end
-
--- Retired group IDs and reused zone frames must not retain either override.
-function T.ClearPanelBorderPolicy(key)
-    local s=T.char and T.char.panelBorder
-    removeEntry(s,"overrides",key)
-    removeEntry(s,"includedAlways",key)
-    removeEntry(s,"artwork",key)
-end
-
-function T.UsesSharedBorderStyles()
-    local s=settings()
-    if type(s.sharedStyles)~="boolean" then
-        s.sharedStyles=true
-        if type(s.artwork)=="table" then
-            for _,choice in pairs(s.artwork) do
-                if type(choice)=="table" and (choice.resting or choice.active) then
-                    s.sharedStyles=false
-                    break
-                end
-            end
-        end
-    end
-    return s.sharedStyles
-end
-
-function T.HasPanelArtworkOverrides()
-    local saved=settings().artwork
-    return type(saved)=="table" and next(saved)~=nil
-end
-
-function T.SetSharedBorderStyles(enabled)
-    if InCombatLockdown() or type(enabled)~="boolean" then return end
-    if T.UsesSharedBorderStyles()~=enabled then
-        settings().sharedStyles=enabled
-        T.Refresh()
-    end
-    return true
-end
-
-function T.SetSharedBorderPair(resting,active,lightOnHold)
-    if InCombatLockdown() or not T.borderStyleLabels[resting] or not T.borderStyleLabels[active] then return end
-    local s=settings()
-    s.sharedStyles,s.mode,s.activeStyle=true,"all",active
-    if lightOnHold then
-        T.char.restingBorderPalette,T.char.activeBorderPalette="finish","original"
-    end
-    -- The resting artwork setter also migrates simpleBorders and refreshes once,
-    -- after both roles and their visibility are ready for the renderer.
-    T.SetBorderStyle(resting)
-    return true
-end
-
--- A nil choice is meaningful: global active follows global resting, while a
--- panel inherits the corresponding global state. Old single-style saves are linked.
-function T.GetBorderArtworkChoice(key,state)
-    local s=settings()
-    if key then
-        local styles=s.artwork and s.artwork[key]
-        local choice=type(styles)=="table" and styles[state]
-        return T.borderStyleLabels[choice] and choice or nil
-    end
-    if state=="active" then return T.borderStyleLabels[s.activeStyle] and s.activeStyle or nil end
+function T.GetBorderArtwork(_,role)
+    local style=settings().activeStyle
+    if role=="active" and T.borderStyleLabels[style] then return style end
     return T.GetBorderStyle()
 end
 
-function T.GetBorderArtwork(key,state)
-    if key and not T.UsesSharedBorderStyles() then
-        local choice=T.GetBorderArtworkChoice(key,state)
-        if choice then return choice end
-    end
-    return T.GetBorderArtworkChoice(nil,state) or T.GetBorderStyle()
-end
-
-local function storeArtwork(key,state,style)
-    local s=settings()
-    if style then
-        s.artwork=s.artwork or {}
-        s.artwork[key]=s.artwork[key] or {}
-        s.artwork[key][state]=style
-    elseif s.artwork and s.artwork[key] then
-        s.artwork[key][state]=nil
-        if not next(s.artwork[key]) then removeEntry(s,"artwork",key) end
-    end
-end
-
-function T.SetBorderArtwork(key,state,style)
-    if InCombatLockdown() or (state~="resting" and state~="active") then return end
-    if style~=nil and not T.borderStyleLabels[style] then return end
-    if key~=nil and (type(key)~="string" or key=="" or key=="StickCompass") then return end
-    local enableIndividual=key and T.UsesSharedBorderStyles()
-    if not enableIndividual and T.GetBorderArtworkChoice(key,state)==style then return end
-    if key then
-        settings().sharedStyles=false
-        storeArtwork(key,state,style)
-    elseif state=="active" then settings().activeStyle=style
-    else T.SetBorderStyle(style or "Elaborate"); return end
-    T.Refresh()
-end
-
--- Keep the other row's appearance when first editing an old linked pair.
+-- When updating an older save with one style, keep the other row unchanged.
 function T.ChooseBorderArtwork(key,role,style)
-    if InCombatLockdown() or not T.borderStyleLabels[style] then return end
-    if not key and role=="resting" and style~=T.GetBorderStyle() and not T.GetBorderArtworkChoice(nil,"active") then
-        settings().activeStyle=T.GetBorderStyle()
-    end
-    T.SetBorderArtwork(key,role,style)
-end
-
-local function storePolicy(key,value)
-    if T.GetPanelBorderPolicy(key)==value then return end
-    if value=="inherit" then
-        removeEntry(settings(),"overrides",key)
-    else
-        local s=settings()
-        s.overrides=s.overrides or {}
-        s.overrides[key]=value
-    end
-    return true
-end
-
--- Called while splitting a Mouse panel, before all new groups are refreshed together.
-function T.CopyPanelBorderPolicy(sourceKey,targetKey)
-    if InCombatLockdown() or not sourceKey or not targetKey or sourceKey==targetKey then return end
+    if InCombatLockdown() or key or not T.borderStyleLabels[style] then return end
     local s=settings()
-    if s.includedAlways then s.includedAlways[targetKey]=s.includedAlways[sourceKey] end
-    storePolicy(targetKey,T.GetPanelBorderPolicy(sourceKey))
-    storeArtwork(targetKey,"resting",T.GetBorderArtworkChoice(sourceKey,"resting"))
-    storeArtwork(targetKey,"active",T.GetBorderArtworkChoice(sourceKey,"active"))
-end
-
-function T.SetPanelBorderPolicy(key,value)
-    if InCombatLockdown() or type(key)~="string" or key=="" or key=="StickCompass" then return end
-    if value~="always" and value~="never" and value~="inherit" then return end
-    removeEntry(settings(),"includedAlways",key)
-    if storePolicy(key,value) then T.Refresh(); return true end
-end
-
-function T.ToggleBorderExclusion(key)
-    if InCombatLockdown() or type(key)~="string" or key=="" or key=="StickCompass" then return end
-    local s=settings()
-    local policy=T.GetPanelBorderPolicy(key)
-    if policy=="never" then
-        storePolicy(key,s.includedAlways and s.includedAlways[key] and "always" or "inherit")
-        removeEntry(s,"includedAlways",key)
-    else
-        if policy=="always" then
-            s.includedAlways=s.includedAlways or {}
-            s.includedAlways[key]=true
-        end
-        storePolicy(key,"never")
+    if role=="resting" then
+        s.activeStyle=T.GetBorderArtwork(nil,"active")
+        T.SetBorderStyle(style)
+    elseif role=="active" then
+        s.activeStyle=style
+        T.RefreshBorderLayout()
     end
-    T.Refresh()
 end
 
-function T.SetOnlyPanelBorderPolicy(selected, keys)
-    if InCombatLockdown() or type(selected)~="string" or type(keys)~="table" or not contains(keys,selected) then return end
-    local changed
-    for _,key in ipairs(keys) do
-        removeEntry(settings(),"includedAlways",key)
-        if storePolicy(key,key==selected and "always" or "never") then changed=true end
-    end
-    if changed then T.Refresh() end
-    return true
+function T.GetActiveZoneColour()
+    local colour=settings().colour
+    return contains(T.activeZoneColours,colour) and colour or "Layer colour"
 end
 
-local function hasAlways(s)
-    for _,policy in pairs(s.overrides or {}) do
-        if policy=="always" then return true end
-    end
-    return false
+function T.GetRestingBorderFinish()
+    local colour=settings().restingColour
+    return colour~="Layer colour" and contains(T.activeZoneColours,colour) and colour or "Resting"
 end
-
-function T.GetPanelBorderMode(key)
-    if key then
-        local policy=T.GetPanelBorderPolicy(key)
-        if policy=="always" then return "all" end
-        if policy=="never" then return "off" end
-    end
-    return settings().mode
-end
-function T.GetActiveZoneColour() return settings().colour end
-function T.GetRestingBorderFinish() return settings().restingColour or "Resting" end
 
 function T.GetBorderColourChoice(role,style)
     if T.StyleHasOriginalColours(style) and T.GetBorderColourMode(role)=="original" then return "Original colours" end
@@ -266,7 +108,8 @@ function T.ChooseBorderColour(role,choice)
     if not original then
         if role=="active" then s.colour=choice else s.restingColour=choice~="Resting" and choice or nil end
     end
-    T.char[role=="active" and "activeBorderPalette" or "restingBorderPalette"]=original and "original" or "finish"
+    local palette=T.char.cleanMode and s or T.char
+    palette[role.."BorderPalette"]=original and "original" or "finish"
     T.RefreshClusterBorders()
     T.UpdateEditor()
 end
@@ -280,40 +123,15 @@ function T.GetBorderWidth(role)
     return contains(T.activeZoneWidths,s.width) and s.width or 2
 end
 
-function T.GetActiveZoneBorderGap() return settings().gap end
-
-function T.SetPanelBorderMode(mode)
-    if InCombatLockdown() or (mode~="active" and mode~="all" and mode~="off") then return end
-    settings().mode=mode
-    T.Refresh()
-end
-
-function T.SetActiveZoneBorder(colour)
-    if InCombatLockdown() then return end
-    if colour=="Off" then T.SetPanelBorderMode("off"); return end
-    if not contains(T.activeZoneColours,colour) then return end
-    local s=settings()
-    s.colour=colour
-    if s.mode=="off" and not hasAlways(s) then s.mode="active" end
-    T.Refresh()
-end
-
 function T.SetBorderWidth(role,width)
     local field=widthField[role]
     if InCombatLockdown() or not field or not contains(T.activeZoneWidths,width) then return end
     if T.GetBorderWidth(role)~=width then
         local s=settings()
         s[field]=width~=(s.width or 2) and width or nil
-        T.Refresh()
+        T.RefreshBorderLayout()
     end
     return true
-end
-
-function T.SetActiveZoneBorderGap(gap)
-    if InCombatLockdown() or not contains(T.activeZoneGaps,gap) then return end
-    settings().gap=gap
-    T.RefreshClusterBorders()
-    T.UpdateEditor()
 end
 
 function T.GetTitleGap() return T.char.titleGap or 4 end
@@ -324,74 +142,97 @@ function T.SetTitleGap(gap)
     T.UpdateEditor()
 end
 
-local function activeFinish(panel,s)
-    if s.colour=="Layer colour" then return layerColours[panel.activeBorderLayer or "Base"] end
-    return s.colour
-end
-
--- Reserve the larger visible artwork before the player presses a modifier.
--- Titles and aligned rows stay in place as a plain rim becomes an ornate one.
+-- Reserve the wider of the two frames before a modifier changes. A top
+-- line needs clearance for the title but no extra horizontal space.
 function T.PanelBorderOutset(key,canFocus)
-    local s=settings()
-    local mode=T.GetPanelBorderMode(key)
-    local outset=0
-    if mode=="all" then
-        outset=math.max(outset,T.BorderOutset(T.GetBorderWidth("resting"),s.gap,T.GetBorderArtwork(key,"resting")))
+    if key~="NativeDynamic" and key~="NativeStatic" then
+        local id=key and key:match("^Native(.+)$")
+        local zone
+        for _,z in ipairs(T.Zones()) do if id==z.id then zone=z; break end end
+        if not zone then return 0 end
+        if zone.bar then canFocus=false end
     end
-    if mode~="off" and canFocus then
-        outset=math.max(outset,T.BorderOutset(T.GetBorderWidth("active"),s.gap,T.GetBorderArtwork(key,"active")))
+    local inset=0
+    if T.GetPanelBorderMode()=="all" then
+        inset=T.BorderOutset(T.GetBorderWidth("resting"),0,T.GetBorderArtwork(nil,"resting"))
     end
-    return outset
+    if canFocus then
+        inset=math.max(inset,T.BorderOutset(T.GetBorderWidth("active"),0,T.GetBorderArtwork(nil,"active")))
+    end
+    return inset
 end
 
-local function showState(panel,s)
-    if panel.effectiveBorderMode=="off" or not panel.primaryBorder then return end
-    local active=panel.activeBorderLayer~=nil
-    local rim=active and panel.useActiveBorder and panel.preparedActiveBorder or panel.primaryBorder
-    if panel.border~=rim then panel.border:Hide(); panel.border=rim end
-    if not active and panel.effectiveBorderMode=="active" then rim:Hide();return end
-    T.TintClusterBorder(rim,active and activeFinish(panel,s) or "Resting")
+local function activeFinish(panel)
+    local colour=T.GetActiveZoneColour()
+    return colour=="Layer colour" and layerColours[panel.activeBorderLayer or "Base"] or colour
+end
+
+local function prepareLine(panel,field,width)
+    local line=panel[field]
+    if not line then
+        line=panel:CreateTexture(nil,"OVERLAY",nil,7)
+        line:SetPoint("BOTTOMLEFT",panel,"TOPLEFT")
+        line:SetPoint("BOTTOMRIGHT",panel,"TOPRIGHT")
+        panel[field]=line
+    end
+    line:SetHeight(width*PixelUtil.GetPixelToUIUnitFactor()/panel:GetEffectiveScale())
+    line:Hide()
+    panel.borderReserve=math.max(panel.borderReserve,width)
+    return line
+end
+
+local function prepareFrame(panel,field,finish,width,style)
+    panel.border=panel[field]
+    T.DrawClusterBorder(panel,finish,width,0,style)
+    panel[field]=panel.border
+    panel.border:Hide()
+    panel.borderReserve=math.max(panel.borderReserve,panel.border.outerPixels)
+    return panel.border
+end
+
+local function showState(panel)
+    local layer=panel.activeBorderLayer
+    local rim=layer and panel.activeRim or panel.restingRim
+    if panel.visibleRim and panel.visibleRim~=rim then panel.visibleRim:Hide() end
+    panel.visibleRim=rim
+    if not rim then return end
+    if rim==panel.cleanLine or rim==panel.restingLine then
+        if layer and T.GetActiveZoneColour()=="Layer colour" then
+            rim:SetColorTexture(unpack(T.accent[layer]))
+        else
+            rim:SetColorTexture(T.LineColour(layer and activeFinish(panel) or T.GetRestingBorderFinish()))
+        end
+    else
+        panel.border=rim
+        T.TintClusterBorder(rim,layer and activeFinish(panel) or "Resting")
+    end
     rim:Show()
 end
 
 function T.PreparePanelBorder(panel)
     if panel.directionCircle then return end
-    local s=settings()
-    local key=T.PanelBorderKey(panel)
-    local mode=T.GetPanelBorderMode(key)
-    local needed=not panel.mouseDormant and (mode=="all" or (mode=="active" and panel.borderTarget))
-    local visible=needed and (mode=="all" or panel.activeBorderLayer~=nil) or false
-    panel.effectiveBorderMode=needed and mode or "off"
-    local restingStyle=needed and T.GetBorderArtwork(key,"resting")
-    local restingWidth,activeWidth=T.GetBorderWidth("resting"),T.GetBorderWidth("active")
-    if panel.utilityCells and T.DrawUtilityBorders and
-        T.DrawUtilityBorders(panel,"Resting",restingWidth,s.gap,restingStyle,visible) then
-        T.PositionClusterTitles(panel)
-        return
-    end
-    if needed then
-        local activeStyle=T.GetBorderArtwork(key,"active")
-        panel.border=panel.primaryBorder or panel.border
-        T.DrawClusterBorder(panel,mode=="active" and activeFinish(panel,s) or "Resting",mode=="active" and activeWidth or restingWidth,s.gap,
-            mode=="active" and activeStyle or restingStyle)
-        panel.primaryBorder=panel.border
-        panel.borderReserve=math.max(0,panel.border.outerPixels)
-        local differentPalette=T.StyleHasOriginalColours(activeStyle) and T.GetBorderColourMode("active")~=T.GetBorderColourMode("resting")
-        panel.useActiveBorder=panel.borderTarget and mode=="all" and (activeStyle~=restingStyle or activeWidth~=restingWidth or differentPalette)
-        if panel.useActiveBorder then
-            panel.border=panel.preparedActiveBorder
-            T.DrawClusterBorder(panel,activeFinish(panel,s),activeWidth,s.gap,activeStyle)
-            panel.preparedActiveBorder=panel.border
-            panel.borderReserve=math.max(panel.borderReserve,panel.border.outerPixels)
+    if panel.visibleRim then panel.visibleRim:Hide() end
+    panel.visibleRim,panel.restingRim,panel.activeRim=nil,nil,nil
+    panel.borderReserve=0
+    if panel.zonePanel then
+        local resting,active=T.GetBorderArtwork(nil,"resting"),T.GetBorderArtwork(nil,"active")
+        local rw,aw=T.GetBorderWidth("resting"),T.GetBorderWidth("active")
+        if T.GetPanelBorderMode()=="all" then
+            if resting=="Line" then panel.restingRim=prepareLine(panel,"restingLine",rw)
+            else panel.restingRim=prepareFrame(panel,"primaryBorder","Resting",rw,resting) end
         end
-        if panel.preparedActiveBorder then panel.preparedActiveBorder:Hide() end
-        panel.border=panel.primaryBorder
-        showState(panel,s)
-    else
-        if panel.border then panel.border:Hide() end
-        if panel.primaryBorder then panel.primaryBorder:Hide() end
-        if panel.preparedActiveBorder then panel.preparedActiveBorder:Hide() end
-        panel.borderReserve=0
+        if panel.borderTarget then
+            if active=="Line" then
+                panel.activeRim=prepareLine(panel,"cleanLine",aw)
+            elseif panel.restingRim and active==resting and aw==rw and
+                (not T.StyleHasOriginalColours(active) or T.GetBorderColourMode("active")==T.GetBorderColourMode("resting")) then
+                panel.activeRim=panel.restingRim
+            else
+                local separate=panel.restingRim and resting~="Line"
+                panel.activeRim=prepareFrame(panel,separate and "preparedActiveBorder" or "primaryBorder",activeFinish(panel),aw,active)
+            end
+        end
+        showState(panel)
     end
     T.PositionClusterTitles(panel)
 end
@@ -402,10 +243,9 @@ local resting,fighting,targets={},{},{}
 -- A modifier switches between already sized decorations. It never reanchors
 -- protected buttons or creates a frame, texture or line during combat.
 local function setLit(group,layer)
-    local s=settings()
     for _,panel in ipairs(group or {}) do
         panel.activeBorderLayer=layer
-        showState(panel,s)
+        showState(panel)
     end
 end
 
@@ -435,10 +275,9 @@ local function installDriver(enabled)
 end
 
 function T.LayoutActiveZone(visible,preview)
-    for p in pairs(targets) do p.borderTarget,p.activeBorderLayer=nil,nil end
+    for p in pairs(targets) do p.zonePanel,p.borderTarget,p.activeBorderLayer=nil,nil,nil end
     resting,fighting,targets,lit={},{},{},nil
-    local s=settings()
-    if not visible or (s.mode=="off" and not hasAlways(s)) then
+    if not visible then
         if driver and driver.rule then
             UnregisterStateDriver(driver,"tdzone")
             UnregisterStateDriver(driver,"tdcombat")
@@ -451,8 +290,11 @@ function T.LayoutActiveZone(visible,preview)
     local function add(group,key)
         local panel=_G[prefix..key]
         if panel then
-            group[#group+1]=panel
-            targets[panel],panel.borderTarget=true,true
+            targets[panel],panel.zonePanel=true,true
+            if group then
+                group[#group+1]=panel
+                panel.borderTarget=true
+            end
         end
         return group
     end
@@ -461,7 +303,7 @@ function T.LayoutActiveZone(visible,preview)
     local enabled
     if mode=="native" then
         for _,z in ipairs(T.Zones()) do
-            if not z.bar then resting[z.layer]=add(resting[z.layer] or {},z.id) end
+            if z.bar then add(nil,z.id) else resting[z.layer]=add(resting[z.layer] or {},z.id) end
         end
         fighting=resting
     elseif mode=="single" then

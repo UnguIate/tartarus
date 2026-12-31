@@ -83,7 +83,7 @@ local function family(base,face,percent)
     return made
 end
 
--- Some widgets set their own colour (finger labels, selected layers), shadow
+-- Some widgets set their own colour (key labels, selected layers), shadow
 -- or justification. Those local choices must survive changing the inherited face.
 local function applyText(object,style,face,percent)
     local target=family(style.base,face,percent)

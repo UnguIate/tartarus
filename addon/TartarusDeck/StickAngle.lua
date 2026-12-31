@@ -793,3 +793,70 @@ SlashCmdList.TARTARUSDECKANGLE = function(input)
     T.Say(S.Status() .. "  /tartarus stick opens calibration.")
 end
 
+-- The Movement Face Angle tooltip defines two camera-relative targets while a
+-- gamepad supplies movement: face camera-forward or face the movement vector.
+-- Neither the player's world heading nor a centred stick gives the camera yaw.
+local gamepadMovement={Physical=true,Corrected=true,Combined=true,Controller=true,["4-way output"]=true}
+local function readable(value)
+    return not issecretvalue or not issecretvalue(value)
+end
+local function finite(value)
+    return readable(value) and type(value)=="number" and math.abs(value)<math.huge
+end
+local function setting(key)
+    local get=C_CVar and C_CVar.GetCVar or GetCVar
+    local value=get and get(key)
+    if readable(value) then
+        local number=tonumber(value)
+        if number and math.abs(number)<math.huge then return number end
+    end
+end
+
+local function readFacingPolicy()
+    if setting("GamePadTankTurnSpeed")~=0 then return end
+    local combat=UnitAffectingCombat("player")
+    if not readable(combat) or type(combat)~="boolean" then return end
+    if not combat then
+        local glide= C_PlayerInfo.GetGlidingInfo()
+        local swim,mount=IsSwimming("player"),IsMounted()
+        if not readable(glide) or not readable(swim) or not readable(mount) then return end
+        local overrideKey
+        if glide then overrideKey="GamePadFaceMovementFreeFlying"
+        elseif swim then overrideKey="GamePadFaceMovementSwimming" end
+        if overrideKey then
+            local enabled=setting(overrideKey)
+            if enabled==nil then return end
+            if enabled==1 then return 0,0 end
+        end
+        if mount and not glide then
+            local enabled=setting("GamePadFaceMovementMount")
+            if enabled==nil then return end
+            if enabled==1 then return 0,0 end
+        end
+    end
+    local angle=setting(combat and "GamePadFaceMovementMaxAngleCombat" or "GamePadFaceMovementMaxAngle")
+    local backpedal=setting("GamePadBackPedalThreshold")
+    if angle and angle>=0 and angle<=180 and backpedal and backpedal>=0 and backpedal<=1 then
+        return angle,backpedal*backpedal
+    end
+end
+
+local policyTime,faceAngle,backpedalSquared
+function S.CameraFacingTarget(x,y,source)
+    if not gamepadMovement[source] or not finite(x) or not finite(y) or (x==0 and y==0) then return end
+    -- A left-button camera orbit can rotate the view independently of the
+    -- movement policy. Suppress the target for the duration of that gesture.
+    if IsMouseButtonDown and IsMouseButtonDown("LeftButton") then return end
+    local now=GetTime()
+    if not policyTime or now<policyTime or now-policyTime>=.15 then
+        policyTime=now
+        local ok,angle,threshold=pcall(readFacingPolicy)
+        faceAngle,backpedalSquared=ok and angle or nil,threshold
+    end
+    if faceAngle==nil then return end
+    local strength=x*x+y*y
+    if faceAngle==180 or (faceAngle~=0 and math.abs(S.Angle(x,y))<=faceAngle+1e-6)
+        or (y<0 and strength<backpedalSquared) then return 0,1 end
+    local length=math.sqrt(strength)
+    return x/length,y/length
+end

@@ -190,7 +190,6 @@ function T.NativePlan(id, profile, mouseColumns, zones, showUnplaced)
     for i=1,12 do
         local x, y, command, layer, row = T.MouseSlot(i, mouseColumns)
         add(plan.mouse, x, y, command, ("Mouse %s%d"):format(mouseLetters[layer], row))
-        plan.mouse[i].guideKey = "Mouse"..i
         plan.mouse[i].mouseSlot = i
     end
     local left = profile.left and 1 or 0
@@ -375,11 +374,13 @@ local function mouseMacroLabel(frame, state, hide)
 end
 
 local function restore(frame, state)
+    if frame.tartarusCleanSkin then T.SkinNativeButton(frame,false) end
+    if state.pagerAlpha then frame:SetAlpha(state.pagerAlpha) end
     T.PaintEquipmentIndicator(frame,nil)
     mouseMacroLabel(frame,state,false)
     setHotkeyLayer(frame, state, nil)
     T.ShowKeypadLegend(frame, nil, frame.HotKey)
-    T.DrawFingerGuide(frame)
+    T.StyleButtonFace(frame)
     frame:ClearAllPoints()
     if frame:GetParent() ~= state.parent then frame:SetParent(state.parent) end
     if mainGates[frame] then mainParent(frame, state.parent) end
@@ -523,11 +524,12 @@ local function place(frame, cell, panel, onMain, hidePrefix, scale)
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", cell, "CENTER")
     local mouse=cell.entry.mouseSlot~=nil
-    local hideHotkey=mouse and T.char.hideMouseHotkeys
+    local hideHotkey=mouse and (T.char.cleanMode or T.char.hideMouseHotkeys)
     T.ShowKeypadLegend(frame,not hideHotkey and entryLegend(cell.entry,hidePrefix),frame.HotKey,hideHotkey)
-    mouseMacroLabel(frame,state,mouse and T.char.hideMouseMacros)
+    mouseMacroLabel(frame,state,T.char.cleanMode or (mouse and T.char.hideMouseMacros))
+    if T.char.cleanMode or frame.tartarusCleanSkin then T.SkinNativeButton(frame,T.char.cleanMode) end
     T.PaintEquipmentIndicator(frame,mouse and T.Slot(cell.entry.command),mouse and cell.entry.command)
-    T.DrawFingerGuide(frame, T.db[T.char.active], cell.entry.guideKey or cell.entry.key)
+    T.StyleButtonFace(frame, T.db[T.char.active], cell.entry.key)
 end
 
 -- Unplaced stock buttons keep their bindings. A parked main-bar button returns to
@@ -539,11 +541,12 @@ local function park(entries)
         if frame then
             local state = save(frame)
             if not state.parked then
+                if frame.tartarusCleanSkin then T.SkinNativeButton(frame,false) end
                 T.PaintEquipmentIndicator(frame,nil)
                 mouseMacroLabel(frame,state,false)
                 setHotkeyLayer(frame, state, nil)
                 T.ShowKeypadLegend(frame, nil, frame.HotKey)
-                T.DrawFingerGuide(frame)
+                T.StyleButtonFace(frame)
                 if entry.bar == 1 then
                     frame:SetParent(mainParent(frame, state.parent, "[vehicleui][overridebar][possessbar] show; hide"))
                     frame:SetIgnoreParentAlpha(true)
@@ -748,7 +751,7 @@ local function styleSideCell(labels, background, bezel, modifierName)
     if modifierName and T.char.dynamic.sideIconsOnly then modifierName:Hide() end
     labels:SetShown(not T.char.dynamic.sideIconsOnly)
     background:SetShown(not T.char.dynamic.transparentSides)
-    if bezel then bezel:SetShown(not T.char.dynamic.transparentSides) end
+    if bezel then bezel:SetShown(not T.char.cleanMode and not T.char.dynamic.transparentSides) end
 end
 
 local function previewCells(panel, list, mirrorAliases, side, hidePrefix)
@@ -765,8 +768,8 @@ local function previewCells(panel, list, mirrorAliases, side, hidePrefix)
         end
         local view = T.ButtonView(panel, entry)
         local cell = T.EditPreviewCell(panel, view.col*SIZE, view.row*SIZE, view.scale*SIZE, command, label, T.IsDpadControl(entry.key))
-        T.ShowKeypadLegend(cell, not (side and T.char.dynamic.sideIconsOnly or entry.mouseSlot and T.char.hideMouseHotkeys) and legend)
-        T.DrawFingerGuide(cell, T.db[T.char.active], entry.guideKey or entry.key)
+        T.ShowKeypadLegend(cell, not (side and T.char.dynamic.sideIconsOnly or entry.mouseSlot and (T.char.cleanMode or T.char.hideMouseHotkeys)) and legend)
+        T.StyleButtonFace(cell, T.db[T.char.active], entry.key or (entry.mouseSlot and "Mouse"..entry.mouseSlot))
         if side then styleSideCell(cell.label, cell.background, nil, cell.tartarusModifierName) end
         T.AttachButtonView(view, cell)
     end
@@ -780,8 +783,8 @@ local function renderCells(panel, list, host, mirrorAliases, hidePrefix)
         local view = T.ButtonView(host, entry, panel ~= host and panel or nil)
         local cell = cellAt(panel, i, entry, view)
         local face
-        T.ShowKeypadLegend(cell, not entry.button and not entry.mirror and not (entry.mouseSlot and T.char.hideMouseHotkeys) and entryLegend(entry, hidePrefix))
-        T.DrawFingerGuide(cell, T.db[T.char.active], not entry.button and not entry.mirror and entry.key)
+        T.ShowKeypadLegend(cell, not entry.button and not entry.mirror and not (entry.mouseSlot and (T.char.cleanMode or T.char.hideMouseHotkeys)) and entryLegend(entry, hidePrefix))
+        T.StyleButtonFace(cell, T.db[T.char.active], not entry.button and not entry.mirror and (entry.key or (entry.mouseSlot and "Mouse"..entry.mouseSlot)))
         if entry.mirror or (entry.alias and mirrorAliases) then
             local b = T.ShowMirror(panel.stock, i, T.char.active, T.db[T.char.active], entry.key, entry.layer,
                 view.col*SIZE, view.row*SIZE, hidePrefix, entry.direct, entry.direct and entryLegend(entry, hidePrefix), view.scale)
@@ -1031,6 +1034,13 @@ local function apply(id, p, preview)
     end
     if pager then
         local state = save(pager)
+        if T.char.cleanMode and pager.GetAlpha then
+            state.pagerAlpha=state.pagerAlpha or pager:GetAlpha()
+            pager:SetAlpha(0)
+        elseif state.pagerAlpha then
+            pager:SetAlpha(state.pagerAlpha)
+            state.pagerAlpha=nil
+        end
         local anchor = dynamic and groups.Dynamic
         if not dynamic then
             local first = T.Zones()[1]

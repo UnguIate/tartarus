@@ -45,9 +45,10 @@ end
 T.char.stickCircle="both"; T.LayoutDirectionCircle(false)
 local panel=TartarusDeckStickCompass
 local function tick() panel.scripts.OnUpdate(panel,.04) end
-tick(); assert(panel.dial.out.text:GetText()=="Corrected  11°" and panel.dial.raw.text:GetText()=="Physical  0°")
-T.char.hideCircleLabels=true; T.LayoutDirectionCircle(false); tick()
-assert(panel.dial.raw.dot:IsVisible() and panel.dial.out.dot:IsVisible() and not panel.dial.out.text:IsVisible())
+tick()
+assert(panel.dial.out.dot:IsVisible() and not panel.dial.raw and not panel.dial.out.text)
+local length=math.sqrt(.19*.19+.98*.98)
+near(panel.dial.out.nx,.19/length); near(panel.dial.out.ny,.98/length)
 keys.RIGHT=true
 x,y=S.Directions(); near(x,1/math.sqrt(2)); near(y,1/math.sqrt(2))
 keys.UP,keys.RIGHT=nil,nil; physical.buttons[3]=true

@@ -14,28 +14,10 @@ local function groupStore(scope)
     return T.char.mouseGroups and T.char.mouseGroups[scope]
 end
 
-function T.MouseBorderKeys(panel, selectedOnly)
-    local list=panel and panel.utilityCells
-    if not list then return end
-    local scope=list.mouseScope or list.scope
-    if not scope or (panel.clusterKey~="NativeMouse" and not list.mouseGroup) then return end
-    local root="NativeMouse_"..scope:gsub("/","_")
-    local selected=list.mouseGroup and panel.clusterKey or root
-    if selectedOnly then return selected end
-    local keys={root}
-    local groups=groupStore(scope)
-    if groups then
-        for id=1,12 do
-            if groups[id] then keys[#keys+1]="Native"..groupKey(scope,id) end
-        end
-    end
-    return selected, keys
-end
-
-local function components(panel, forBorder)
+local function components(panel)
     local sets, pending = {}, {}
     for _, view in ipairs(panel.buttonViews or {}) do
-        local hideEmpty=(forBorder and view.emptyFaded) or (not forBorder and T.char.hideUnused and view.empty)
+        local hideEmpty=T.char.hideUnused and view.empty
         if not view.hidden and not hideEmpty then
             pending[#pending+1]={view=view,left=view.col,top=view.row,size=view.scale}
         end
@@ -67,7 +49,7 @@ function T.MouseArrangeSets(panel)
         return #visible>0 and {visible} or {}
     end
     local sets={}
-    for _,set in ipairs(components(panel,false)) do
+    for _,set in ipairs(components(panel)) do
         local views={}
         for _,tile in ipairs(set) do views[#views+1]=tile.view end
         sets[#sets+1]=views
@@ -117,7 +99,7 @@ function T.AnchorUtilityHandle(panel,handle)
     local left,top,width,height=T.MouseGroupBounds(panel)
     local largest
     if not left then
-        for _,set in ipairs(components(panel,false)) do
+        for _,set in ipairs(components(panel)) do
             if not largest or #set>#largest then largest=set end
         end
         if not largest then return false end
@@ -134,38 +116,6 @@ function T.AnchorUtilityHandle(panel,handle)
     else positionOnGroup(anchor,panel,largest) end
     handle:ClearAllPoints()
     handle:SetAllPoints(anchor)
-    return true
-end
-
--- Utility slots can be anywhere on screen, including well outside their original
--- grid. Draw each connected outline on a decorative child. Protected buttons
--- continue to use their own anchors for keybindings, targeting and action paging.
-function T.DrawUtilityBorders(panel, finish, width, gap, style, visible)
-    local sets=visible and components(panel,true) or {}
-    if not panel.utilityBorderHosts and panel.border then panel.border:Hide() end
-    local hosts=panel.utilityBorderHosts or {}
-    panel.utilityBorderHosts=hosts
-    local reserve=0
-    for i,set in ipairs(sets) do
-        local host=hosts[i]
-        if not host then
-            host=CreateFrame("Frame",nil,panel.stock or panel)
-            host:EnableMouse(false)
-            hosts[i]=host
-        end
-        host.nativeButtonLevel=panel.nativeButtonLevel
-        positionOnGroup(host,panel,set)
-        T.DrawClusterBorder(host,finish,width,gap,style)
-        host.border:Show()
-        host:Show()
-        reserve=math.max(reserve,host.border.outerPixels or 0)
-    end
-    for i=#sets+1,#hosts do
-        hosts[i].border:Hide()
-        hosts[i]:Hide()
-    end
-    panel.border=hosts[1] and hosts[1].border
-    panel.borderReserve=reserve
     return true
 end
 
@@ -198,7 +148,6 @@ local function detach(panel, sets)
         end
         groups[id]=slots
         local key="Native"..groupKey(list.scope,id)
-        T.CopyPanelBorderPolicy(T.PanelBorderKey(panel),key)
         local pitch=T.buttonSize*panel.zoom
         T.char.clusterLayout[key]={
             x=panel.layoutX+x*pitch,y=panel.layoutY-y*pitch,scale=panel.zoom}
@@ -221,7 +170,6 @@ local function rejoin(scope, id)
             groups[k]=nil
             local key="Native"..groupKey(scope,k)
             T.char.clusterLayout[key]=nil
-            T.ClearPanelBorderPolicy(key)
             if positions then positions[scope.."/group"..k]=nil end
         end
     end
@@ -498,9 +446,6 @@ local function assignMouseGroup(previous,selected,target,name,gesture,preserveDo
             end
         end
     end
-    if creating then
-        T.CopyPanelBorderPolicy(T.PanelBorderKey(join and join.panel or selection[1].view.panel),"Native"..groupKey(live.scope,target))
-    end
     for id,donor in pairs(donors) do
         local hasMember=false
         for cmd in pairs(donor) do if cmd~="name" then hasMember=true;break end end
@@ -508,7 +453,6 @@ local function assignMouseGroup(previous,selected,target,name,gesture,preserveDo
             remaining[id]=nil
             local key="Native"..groupKey(live.scope,id)
             T.char.clusterLayout[key]=nil
-            if not creating or id~=target then T.ClearPanelBorderPolicy(key) end
             allPos[live.scope.."/group"..id]=nil
         end
     end
@@ -910,22 +854,13 @@ local function pullPaths(scope,donor,target,transfer,loose,reorder)
     local paths={
         {"mouseGroups",scope,target},{"clusterLayout",key},
         {"utilityPositions",positionScope},{"utilityPositions",scope.."/group"..target},
-        {"panelBorder","overrides",key},{"panelBorder","includedAlways",key},{"panelBorder","artwork",key},
     }
     if donor>0 then
         paths[#paths+1]={"mouseGroups",scope,donor}
         paths[#paths+1]={"clusterLayout","Native"..groupKey(scope,donor)}
     end
     paths[#paths+1]={"clusterLayout","NativeMouse"}
-    -- Appended only for new transfers; saved pull undo records use the
-    -- original path indexes and remain valid after upgrading.
-    if transfer and donor>0 then
-        local source="Native"..groupKey(scope,donor)
-        for _,field in ipairs({"overrides","includedAlways","artwork"}) do
-            paths[#paths+1]={"panelBorder",field,source}
-        end
-        if loose then paths[#paths+1]={"utilityPositions",scope} end
-    end
+    if transfer and donor>0 and loose then paths[#paths+1]={"utilityPositions",scope} end
     return paths
 end
 
@@ -1012,7 +947,7 @@ function T.CommitMouseComponent(s,dx,dy,factor,drop)
         while groups[target] do target=target+1 end
         if target>12 then return false end
     end
-    local undo={scope=live.scope,layout=live.layout,named=live.named,donor=s.donor,target=target,
+    local undo={version=2,scope=live.scope,layout=live.layout,named=live.named,donor=s.donor,target=target,
         reorder=reorder or nil,transfer=drop and not reorder or nil,loose=drop and not reorder and drop.target==0 or nil,before={},after={},neighbours={}}
     local paths=pullPaths(live.scope,s.donor,target,undo.transfer,undo.loose,undo.reorder)
     for i,path in ipairs(paths) do undo.before[i]=clone(read(path)) end
@@ -1067,11 +1002,18 @@ function T.UndoMousePull(undo)
             or liveUndo.donor~=groups[undo.donor] then return false end
     end
     local paths=pullPaths(undo.scope,undo.donor,undo.target,undo.transfer,undo.loose,undo.reorder)
-    for i,path in ipairs(paths) do
-        if not equal(read(path),undo.after[i]) then return false end
+    -- Old pull records included three extra fields per group. Keep their
+    -- positions and members undoable without ever restoring retired settings.
+    local function savedIndex(i)
+        if undo.version or undo.reorder or i<5 then return i end
+        return i+(i==8 and 6 or 3)
     end
     for i,path in ipairs(paths) do
-        if not equal(undo.before[i],undo.after[i]) then restore(T.char,path,1,undo.before[i]) end
+        if not equal(read(path),undo.after[savedIndex(i)]) then return false end
+    end
+    for i,path in ipairs(paths) do
+        local j=savedIndex(i)
+        if not equal(undo.before[j],undo.after[j]) then restore(T.char,path,1,undo.before[j]) end
     end
     for key,entry in pairs(undo.neighbours or {}) do
         if T.SamePanelPlacement(T.char.clusterLayout[key],entry.after) then

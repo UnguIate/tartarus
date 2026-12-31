@@ -37,6 +37,10 @@ end
 local function placeTitle(panel,title)
     local pixel=PixelUtil.GetPixelToUIUnitFactor()/UIParent:GetEffectiveScale()
     local gap=((panel.borderReserve or 0)+T.GetTitleGap())*pixel
+    if T.char.cleanMode then
+        title:SetScale(.76/panel.zoom)
+        gap=math.max(6*pixel,gap)/.76
+    end
     T.PlacePanelTitle(title,title.anchorPage,panel:GetWidth()*panel.zoom,nil,gap)
 end
 
@@ -429,7 +433,7 @@ local function showDragGhost(members,manual)
             tile:SetPoint("TOPLEFT", ghost, "TOPLEFT", m.left-members[1].left, members[1].top-m.top)
         end
         local texture = T.FaceInfo(m.command)
-        tile.icon:SetTexture(texture)
+        T.SetDeckIcon(tile.icon,texture)
         tile:Show()
     end
     for i = #members+1, #ghost.tiles do ghost.tiles[i]:Hide() end
@@ -731,12 +735,7 @@ local function moveWithCursor(released)
     end
 end
 
-local function borderTarget(panel)
-    return T.char and T.char.active~="off" and panel.zoom and panel:IsVisible()
-        and T.CanSetPanelBorderPolicy(panel)
-end
-
-function T.BorderPanelLabel(panel)
+local function panelLabel(panel)
     local list=panel.utilityCells
     if not list or not list.mouseGroup then return panel.clusterName end
     local count,left,right,top,bottom,sample=0
@@ -757,58 +756,6 @@ function T.BorderPanelLabel(panel)
     local shape=count>1 and (bottom-top<=.15 and "row" or right-left<=.15 and "column")
     local detail=(shape and shape..", " or "")..count..(count==1 and " button" or " buttons")
     return panel.clusterName.." · "..detail..(sample and " · "..sample or "")
-end
-
-function T.BorderPanelTargets()
-    local targets={}
-    for _,panel in ipairs(panels) do
-        if not panel.editPreview and borderTarget(panel) then targets[#targets+1]=panel end
-    end
-    table.sort(targets,function(a,b)
-        if a.clusterName==b.clusterName then return a.clusterKey<b.clusterKey end
-        return a.clusterName<b.clusterName
-    end)
-    return targets
-end
-
-function T.CapturePanelBorderTarget(panel)
-    if not borderTarget(panel) then return end
-    local key,profile=T.PanelBorderKey(panel),T.char.active
-    local list=panel.utilityCells
-    local group=list and list.mouseGroup
-    local function membership()
-        local groups=group and T.char.mouseGroups and T.char.mouseGroups[list.mouseScope]
-        return groups and groups[group]
-    end
-    local original=membership()
-    local function current()
-        return not InCombatLockdown() and T.char.active==profile and borderTarget(panel) and T.PanelBorderKey(panel)==key
-            and (not group or original and membership()==original)
-    end
-    return {key=key,panel=panel,current=current}
-end
-
-function T.AppendPanelBorderMenu(menu,panel)
-    local target=T.CapturePanelBorderTarget(panel)
-    if not target then return end
-    local key,current=target.key,target.current
-    for _,option in ipairs({{"Inherit","inherit"},{"Always show","always"},{"Hide","never"}}) do
-        menu:CreateRadio(option[1],function(id) return T.GetPanelBorderPolicy(key)==id end,function(id)
-            if current() then T.SetPanelBorderPolicy(key,id) end
-        end,option[2])
-    end
-    if panel.utilityCells and panel.utilityCells.mouseGroup then
-        menu:CreateDivider()
-        menu:CreateButton("Border only this mouse group",function()
-            if not current() then return end
-            local selected,keys=T.MouseBorderKeys(panel)
-            if selected==key then T.SetOnlyPanelBorderPolicy(selected,keys) end
-        end)
-    end
-    menu:CreateDivider()
-    menu:CreateButton("Choose panel artwork…",function()
-        if current() then T.OpenPanelBorderArtwork(target) end
-    end)
 end
 
 local function startPanelDrag(panel,button,resize,groupGrip)
@@ -882,10 +829,6 @@ local function openPanelMenu(panel,owner,view)
                 end
             end
         end
-        if borderTarget(panel) then
-            local border=menu:CreateButton("Panel border")
-            T.AppendPanelBorderMenu(border,panel)
-        end
         if not panel.editPreview and panel.utilityCells and
             (panel.clusterKey=="NativeMouse" or panel.utilityCells.mouseGroup) then
             T.MouseGroupMenu(menu,panel)
@@ -900,7 +843,7 @@ local function openPanelMenu(panel,owner,view)
         T.OpenWatchOptions(owner,menuActions)
     else
         T.ContextMenu(owner,function(_,menu)
-            menu:CreateTitle(T.BorderPanelLabel(panel))
+            menu:CreateTitle(panelLabel(panel))
             menuActions(menu)
         end)
     end
@@ -1167,7 +1110,7 @@ local function makeHandle(panel)
     handle.corner=corner
     local function describe(self)
         GameTooltip:SetOwner(self,"ANCHOR_TOP")
-        GameTooltip:AddLine(T.BorderPanelLabel(panel))
+        GameTooltip:AddLine(panelLabel(panel))
         local group=panel.watchGroup
         if group and group.arrangeOutline then
             GameTooltip:AddLine(("%d reminders · Drag to move the group. Shift-drag to pull this reminder out."):format(#group),1,1,1)

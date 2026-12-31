@@ -30,7 +30,13 @@ C_Spell.GetSpellName=function(id) if id==58984 then return "Shadowmeld" end end
 T.Refresh();T.OpenPanels()
 local otherHotkey,otherName=other.HotKey:GetAlpha(),other.Name:GetAlpha()
 local e=TartarusDeckEditor
-scene:Click("Keybindings");scene:Click("Mouse",e.pages.Keybindings)
+scene:Click("Setup")
+assert(e.dpad:IsVisible() and not e.mouseAdd:IsVisible())
+scene:Click("Mouse",e.pages.Setup)
+assert(not e.dpad:IsVisible())
+assert(e.mouseAdd:IsVisible() and not e.mouseLabels:IsVisible() and not e.quickMouseBind:IsVisible())
+scene:Click("More tools",e.pages.Setup)
+assert(e.mouseLabels:IsVisible() and e.quickMouseBind:IsVisible())
 local tile=e.mouseCaps[4]
 tile.scripts.OnClick(tile,"LeftButton")
 assert(e.mouseSlot:GetText()=="Bar 6 / Button 12" and e.mouseAction:GetText()=="Spell · Shadowmeld")

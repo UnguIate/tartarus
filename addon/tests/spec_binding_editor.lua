@@ -18,29 +18,38 @@ C_Spell.GetSpellCooldownDuration=function() return {} end
 
 local T=scene:Load()
 T.char.bars=false
-T.OpenKeypadBinding(9,"Base")
+T.OpenPanels()
 local editor=TartarusDeckEditor
+scene:Click("Setup")
 scene:Click("Spec bindings · Shared")
 assert(editor.specBindings.label:GetText()=="Spec bindings · Primary")
-scene:Click("Choose binding")
+T.OpenKeypadBinding(9,"Base")
+local inspector=editor.panelEditor.inspector
+assert(editor.pages.Panels:IsVisible() and inspector:IsVisible())
+scene:Click("Choose binding",inspector)
 scene:Click("Shield Slam   ·   Spell",editor.picker)
+assert(inspector:IsVisible() and not editor.picker:IsVisible())
 assert(T.DeckOverride("W")=="SPELL Shield Slam")
 
 -- A delayed click from the previous talent group must not save into the new one.
-scene:Click("Choose binding")
+scene:Click("Choose binding",inspector)
 local oldRow=scene:Button("Shield Slam   ·   Spell",editor.picker)
 group=2
 assert(T.SyncSpecBindings())
-assert(editor.specBindings.label:GetText()=="Spec bindings · Secondary" and not editor.picker:IsShown())
+assert(not editor.picker:IsShown() and not inspector:IsVisible())
 oldRow.scripts.OnClick(oldRow)
 assert(T.KeyBindings("wow",T.db.wow).Base[9]==nil)
 
-scene:Click("Choose binding")
+scene:Click("Setup")
+assert(editor.specBindings.label:GetText()=="Spec bindings · Secondary")
+T.OpenKeypadBinding(9,"Base")
+scene:Click("Choose binding",inspector)
 local search=editor.picker.search
 search:SetText("mortal")
 search.scripts.OnTextChanged(search)
 scene:Click("Mortal Strike   ·   Spell",editor.picker)
 assert(T.DeckOverride("W")=="SPELL Mortal Strike")
+scene:Click("Done",inspector)
 T.OpenKeypadBinding(8,"Base",true)
 scene:Click("Arms burst   ·   Saved macro",editor.picker)
 assert(T.DeckOverride("Q")=="MACRO Arms burst")

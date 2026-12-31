@@ -14,7 +14,7 @@ function SetOverrideBinding(_, priority, key, command)
     if key == reject then reject = nil; error("simulated client rejection") end
     overrides[key] = command
 end
-for _, name in ipairs({"Layout", "Bindings", "FingerGuides"}) do
+for _, name in ipairs({"Layout", "Bindings", "ButtonFaces"}) do
     assert(loadfile("TartarusDeck/" .. name .. ".lua"))("TartarusDeck", T)
 end
 T.Refresh, T.Say = function() end, function() end
@@ -157,17 +157,7 @@ assert(T.Change(dragon.inputs,"ProfileCycle",nil) and not overrides.F12 and over
 assert(T.Change(dragon,"pad",false) and not overrides["SHIFT-F12"] and not overrides[","] and overrides.B=="TOGGLESHEATH")
 assert(T.Change(dragon,"pad",true))
 
-local defaults = {Index={5,6,11,12,17,18,23,27}, Middle={4,10,16,22}, Ring={2,3,9,15,21,26}, Pinky={20}}
-for finger,keys in pairs(defaults) do for _,position in ipairs(keys) do assert(T.FingerFor(dragon,position)==finger) end end
-for _,position in ipairs({1,7,8,13,14,19,24,25,"Left","HyperShift","Mouse1"}) do assert(not T.FingerFor(dragon,position)) end
-local bindingWrites=writes
-T.SetFinger(dragon,4,nil)
-assert(T.FingerFor(dragon,4)==nil and dragon.fingers[4]==false and T.FingerFor(wow,4)=="Middle")
-T.SetFinger(dragon,4,"Middle")
-assert(T.FingerFor(dragon,4)=="Middle" and dragon.fingers[4]==nil)
-T.SetFinger(dragon,"Mouse1","Thumb")
-assert(T.FingerFor(dragon,"Mouse1")=="Thumb" and not T.FingerFor(sweet,"Mouse1") and writes==bindingWrites)
-print("Thumb key aliases, learning, modifiers and profile-specific finger assignments passed.")
+print("Thumb key aliases, learning and modifiers passed.")
 
 -- The stick can stay analogue while its three neighbouring buttons send ordinary keys.
 assert(T.Select("wow") and wow.move=="Stick" and not wow.pad)

@@ -24,14 +24,23 @@ local function original(rim,style,active)
     end
 end
 local sample=CreateFrame("Frame",nil,UIParent);sample:SetSize(145,60)
-assert(T.GetBorderColourMode()=="finish" and not T.SetBorderColourMode("bad"))
+local function pair(resting,active)
+    T.SetPanelBorderMode("all")
+    T.ChooseBorderArtwork(nil,"resting",resting)
+    T.ChooseBorderArtwork(nil,"active",active)
+end
+local function palette(mode)
+    T.ChooseBorderColour("resting",mode=="original" and "Original colours" or "Resting")
+    T.ChooseBorderColour("active",mode=="original" and "Original colours" or "Layer colour")
+end
+assert(T.GetBorderColourMode()=="finish")
 for _,style in ipairs(T.borderStyles) do assert(T.StyleHasOriginalColours(style)==(accents[style]~=nil)) end
 T.DrawClusterBorder(sample,"Resting",2,0,"Bloom")
 local rim=sample.border
 local corner=rim.art.corners[1]
 local neutralUV={corner.clasp:GetTexCoord()}
 assert(rim.art.path=="PanelMotifs" and not rim.originalColours)
-assert(T.SetBorderColourMode("original"))
+palette("original")
 -- Previously cached texture+finish must repaint, including the original UV orientation and width.
 T.DrawClusterBorder(sample,"Resting",2,0,"Bloom")
 original(rim,"Bloom",false)
@@ -51,7 +60,7 @@ for _,style in ipairs({"Simple","Elaborate","Fantasy","Sentinel","Runic","Verdan
         near(rim.art.rims[1].color[1],.12)
     end
 end
-T.SetSharedBorderPair("Paws","Paws");T.Refresh()
+pair("Paws","Paws");T.Refresh()
 local base,shift=TartarusDeckNativeBase,TartarusDeckNativeShift
 local driver
 for _,f in ipairs(scene.nodes) do if f.attrs["rule-tdzone"] then driver=f;break end end
@@ -72,39 +81,29 @@ for _,p in ipairs({base,shift}) do
     end
 end
 hold("Shift");original(base.border,"Paws",false);original(shift.border,"Paws",true)
-assert(primary==base.border and #scene.nodes==oldCount and swaps==0 and not T.SetBorderColourMode("finish"))
+palette("finish")
+assert(primary==base.border and #scene.nodes==oldCount and swaps==0 and T.GetBorderColourMode()=="original")
 comb=false
-T.SetSharedBorderPair("Paws","Circuit");T.SetBorderWidth("active",5);T.SetBorderWidth("resting",1)
+pair("Paws","Circuit");T.SetBorderWidth("active",5);T.SetBorderWidth("resting",1)
 hold("Base");local prepared=base.border;assert(prepared~=primary and base.borderReserve==T.PanelBorderOutset(base.clusterKey,true))
 comb=true;oldCount=#scene.nodes;hold("Shift")
 original(base.border,"Paws",false);original(shift.border,"Circuit",true)
 assert(base.border==primary and not prepared:IsShown() and not shift.primaryBorder:IsShown() and #scene.nodes==oldCount)
 comb=false
-local mouse=TartarusDeckNativeMouse
-local mk=T.PanelBorderKey(mouse)
-T.SetPanelBorderPolicy(mk,"always");T.SetBorderArtwork(mk,"resting","Tempest")
-local roster=T.MouseGroupRoster()
-assert(T.AssignMouseGroup(roster,{[roster.slots[1].command]=true},"new","Trinket"))
-local group=TartarusDeckNativeMouseGroupwow_mouse4_1
-original(group.border,"Tempest",false);original(mouse.border,"Tempest",false)
-local gk=T.PanelBorderKey(group)
-T.SetPanelBorderPolicy(gk,"never")
-assert(T.SetBorderColourMode("finish"));hold("Shift")
-assert(not group.border:IsShown() and mouse.border.art.path=="PanelMotifs" and not mouse.border.originalColours)
+palette("finish");hold("Shift")
 assert(shift.border.art.path=="PanelMotifs" and shift.border.finish=="Gold")
-assert(T.GetBorderWidth("resting")==1 and T.GetBorderWidth("active")==5 and not T.char.originalBorderColours)
-assert(T.GetBorderArtworkChoice(gk,"resting")=="Tempest")
+assert(T.GetBorderWidth("resting")==1 and T.GetBorderWidth("active")==5)
 -- A mixed-palette pair must be ready even when the two frames have identical geometry.
 for _,oldMode in ipairs({"finish","original"}) do
-    T.SetBorderColourMode(oldMode)
+    palette(oldMode)
     assert(T.GetBorderColourMode("resting")==oldMode and T.GetBorderColourMode("active")==oldMode)
     local other=oldMode=="finish" and "original" or "finish"
-    T.SetBorderColourMode("active",other)
+    T.ChooseBorderColour("active",other=="original" and "Original colours" or "Layer colour")
     assert(T.GetBorderColourMode("resting")==oldMode and T.GetBorderColourMode("active")==other)
 end
-T.SetSharedBorderPair("Wildfire","Wildfire",true)
+pair("Wildfire","Wildfire")
 T.SetBorderWidth("resting",2);T.SetBorderWidth("active",2)
-T.SetActiveZoneBorder("Layer colour")
+palette("finish");T.ChooseBorderColour("active","Original colours")
 hold("Base")
 for _,panel in ipairs({base,shift}) do
     assert(panel.primaryBorder.art.path=="PanelMotifs" and panel.preparedActiveBorder.art.path=="PanelMotifsColour")
@@ -120,10 +119,11 @@ end
 comb=true;oldCount=#scene.nodes
 hold("Shift");original(shift.border,"Wildfire",true);assert(not base.border.originalColours)
 hold("Base");original(base.border,"Wildfire",true);assert(not shift.border.originalColours)
-assert(#scene.nodes==oldCount and not T.SetBorderColourMode("resting","original"))
+T.ChooseBorderColour("resting","Original colours")
+assert(#scene.nodes==oldCount and T.GetBorderColourMode("resting")=="finish")
 comb=false
 T.SetPanelBorderMode("active");hold("Shift")
 assert(not base.border:IsShown() and shift.border:IsShown())
 comb=true;hold("Base");original(base.border,"Wildfire",true);assert(not shift.border:IsShown())
 comb=false
-print("Ten motif palettes, resting and active brightness, stable UVs, native finish restoration, grouped utility and combat transitions passed.")
+print("Ten motif palettes, resting and active brightness, stable UVs, native finish restoration and combat transitions passed.")

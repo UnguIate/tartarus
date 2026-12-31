@@ -33,17 +33,20 @@ MenuUtil={CreateContextMenu=function(_,build)
     menu.CreateCheckbox=menu.CreateRadio
     build(nil,menu)
 end}
-T.OpenPanels();scene:Click("Keybindings")
+T.OpenPanels();scene:Click("Setup")
 local editor=TartarusDeckEditor
 local function click(b) assert(b:IsVisible() and b.enabled); b.scripts.OnClick(b,"LeftButton") end
 local function incoming(id) assert(T.Select(id,true)) end
 incoming("dpad")
+assert(editor.dpad:IsVisible() and not editor.panelEditor.inspector:IsVisible())
 click(editor.dpad)
 local learn=assert(menu["Learn stick click…"])
 click(editor.padLayers)
 local shift=assert(menu.Shift)
 click(editor.move)
 local movement=assert(menu.ESDF)
+T.OpenKeypadBinding(2,"Base")
+assert(editor.pages.Panels:IsVisible() and editor.panelEditor.inspector:IsVisible())
 click(editor.assign)
 assert(editor.picker:IsShown())
 local picker=editor.picker
@@ -65,13 +68,15 @@ search("")
 assert(nextPage:IsVisible() and not empty:IsVisible())
 local ordinary=scene:Button("Use WoW binding",editor.picker)
 incoming("wow")
-assert(not editor.picker:IsShown() and not editor.picker.items)
+assert(not editor.picker:IsShown() and not editor.picker.items and not editor.panelEditor.inspector:IsVisible())
 -- Exercise saved callbacks even if the menu backend has already closed its menu.
 ordinary.scripts.OnClick(ordinary,"LeftButton")
 shift();movement();learn()
 assert(T.db.wow.move=="Stick" and T.db.dpad.move=="WASD")
 assert(not T.db.dpad.padLayers.Shift and not T.db.wow.padLayers.Shift)
 assert(T.db.wow.binds.Base[2]==nil and T.db.dpad.binds.Base[2]==nil and not editor.capture:IsShown())
+T.OpenKeypadBinding(2,"Base")
 click(editor.assign);scene:Click("Use WoW binding",editor.picker)
+assert(editor.panelEditor.inspector:IsVisible() and not editor.picker:IsVisible())
 assert(T.db.wow.binds.Base[2]==false and T.db.dpad.binds.Base[2]==nil)
 print("Repeated combat reloads preserve preset intent and stale binding menus cannot edit a different preset.")

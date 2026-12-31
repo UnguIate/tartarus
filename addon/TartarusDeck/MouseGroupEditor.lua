@@ -307,7 +307,7 @@ function T.MakeMouseGroupEditor(e,modal,menuButton)
             b:ClearAllPoints(); b:SetPoint("TOPLEFT",panel,"TOPLEFT",20+positions[i].col*(w+5),-115-positions[i].row*(h+5))
             local slotID=T.Slot(slot.command)
             b.icon:SetSize(math.min(25,h-6),math.min(25,h-6))
-            b.icon:SetTexture(slotID and C_ActionBar.GetActionTexture(slotID))
+            T.SetDeckIcon(b.icon,slotID and C_ActionBar.GetActionTexture(slotID))
             b.chord=T.MouseBindings(i)[1]
             local label=b.chord and T.MouseKeyName(b.chord,true) or T.layerNames[layer].." "..number
             if w<100 and not b.chord then label=layer:sub(1,1)..number end

@@ -49,7 +49,7 @@ local _,_,fixed=T.ZoneGrid(legacy.nativeZones[1],p)
 assert(legacy.nativeZones[1].actions[6].slot==5 and not legacy.nativeZones[1].actions[7]);checkRow(fixed,5,2,{7,8,9,10,11});checkRow(fixed,5,5,{24,25,26,27,nil})
 local before=T.BuildPlan("wow",p)
 edit("columns",{1,2,3,4,5,6})
-scene:Click("Keybindings");scene:Click("Modifier names · Off")
+scene:Click("Setup");scene:Click("Modifier names · Off");scene:Click("Other keys…")
 assert(e.caps[19].tartarusModifierName:GetText()=="Shift" and e.caps[24].tartarusModifierName:GetText()=="Ctrl")
 assert(e.caps[1].tartarusModifierName:GetText()=="Esc" and e.caps[1].label:GetText()=="1")
 assert(not e.caps[3].tartarusModifierName)
@@ -64,8 +64,9 @@ for _,cell in ipairs(TartarusDeckNativeBase.cells) do
     if cell.entry and cell.entry.key==19 then hud=cell end
 end
 assert(hud and hud.tartarusModifierName:IsShown() and hud.tartarusModifierName:GetText()=="Shift")
-scene:Click("Modifier names · On")
+e.keyChooser:Hide();scene:Click("Modifier names · On");scene:Click("Other keys…")
 assert(not hud.tartarusModifierName:IsShown() and not e.caps[19].tartarusModifierName:IsShown())
+e.keyChooser:Hide()
 local after=T.BuildPlan("wow",p)
 for k,v in pairs(before) do assert(after[k]==v) end
 for k,v in pairs(after) do assert(before[k]==v) end
